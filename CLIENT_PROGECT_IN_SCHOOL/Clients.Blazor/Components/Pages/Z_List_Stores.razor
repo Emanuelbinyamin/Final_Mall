@@ -1,0 +1,432 @@
+﻿@page "/report/stores"
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject StoreService StoreService
+@inject OrderService OrderService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+
+<link href="otherpages/graths/graths.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<div class="report-container" style="max-width: 1700px;">
+    <div class="report-header">
+        <h1>Store List Report</h1>
+        <p>Generated on @reportDate</p>
+    </div>
+    @if (uniqueSquareMeters != null)
+    {
+        <div class="filter-section">
+            <div class="filter-row">
+                <label class="filter-label">Status:</label>
+                <InputSelect @bind-Value="selectedStatusFilter" class="filter-input">
+                    <option value="">- All Statuses -</option>
+                    <option value="Available">Available</option>
+                    <option value="Rented">Rented</option>
+                </InputSelect>
+            </div>
+            <div class="filter-row">
+                <label class="filter-label">Floor Number:</label>
+                <InputSelect @bind-Value="selectedFloorNumber" class="filter-input">
+                    <option value="">- All Floors -</option>
+                    @for (int i = 1; i <= numberOfFloors; i++)
+                    {
+                        <option value="@i">@i</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="filter-row">
+                <label class="filter-label">Square Meter:</label>
+                <InputSelect @bind-Value="selectedSquareMeter" class="filter-input">
+                    <option value="">- All Square Meters -</option>
+                    @foreach (var sm in uniqueSquareMeters)
+                    {
+                        <option value="@sm.ToString()">@sm</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="filter-row">
+                <label class="filter-label">Price:</label>
+                <InputSelect @bind-Value="selectedPrice" class="filter-input">
+                    <option value="">- All Prices -</option>
+                    @foreach (var p in uniquePrices)
+                    {
+                        <option value="@p.ToString()">@p</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="filter-row">
+                <label class="filter-label">Becoming Available In:</label>
+                <InputSelect @bind-Value="selectedTimeframe" class="filter-input">
+                    <option value="">- Any Time -</option>
+                    <option value="1">Next 1 Month</option>
+                    <option value="2">Next 2 Months</option>
+                    <option value="3">Next 3 Months</option>
+                    <option value="12">Next 1 Year</option>
+                </InputSelect>
+            </div>
+            @if (!string.IsNullOrEmpty(selectedTimeframe))
+            {
+                <div class="filter-row">
+                    <label class="filter-label">Show Rental Details:</label>
+                    <input type="checkbox" @bind="showRentalDetails" />
+                </div>
+            }
+            <button class="reset-button" @onclick="ResetFilters">Reset Filters</button>
+        </div>
+    }
+    <button class="print-button" @onclick="PrintReport">Print Report</button>
+    @if (stores != null)
+    {
+        <p class="page-message">@pageMessage</p>
+        <div class="store-count">Number of stores: @((filteredStores ?? stores).Count)</div>
+        <table class="store-table">
+            <thead>
+                <tr>
+                    @foreach (var curColumn in standardColumns)
+                    {
+                        <th @onclick="() => Sort(curColumn)">@(GetColumnName(curColumn))</th>
+                    }
+                    @if (!string.IsNullOrEmpty(selectedTimeframe) && showRentalDetails)
+                    {
+                        @foreach (var curColumn in rentalDetailColumns)
+                        {
+                            <th @onclick="() => Sort(curColumn)">@(GetColumnName(curColumn))</th>
+                        }
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var store in filteredStores ?? stores)
+                {
+                    <tr>
+                        <td>@store.status</td>
+                        <td>@store.Category1?.Name</td>
+                        <td>@store.FloorNumber</td>
+                        <td>@store.StoreIn_AFloor_num</td>
+                        <td>@store.Price</td>
+                        <td>@store.SquareMeter</td>
+                        <td>@store.Description</td>
+                        @if (!string.IsNullOrEmpty(selectedTimeframe) && showRentalDetails && storeToCurrentOrder.TryGetValue(store.Id, out var currentOrder))
+                        {
+                            <td>@currentOrder.Client.Name</td>
+                            <td>@currentOrder.RentalStartDate.ToString("yyyy-MM-dd")</td>
+                            <td>@currentOrder.RentalEndDate.ToString("yyyy-MM-dd")</td>
+                            <td>
+                                @{
+                                    var days = (currentOrder.RentalEndDate.Date - DateTime.Today).Days;
+                                    @(days == 0 ? "Ending today" : $"in {days} days")
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    public enum Column
+    {
+        Status,
+        Category,
+        Floor,
+        StoreNumber,
+        Price,
+        SquareMeter,
+        Description,
+        Client,
+        StartDate,
+        EndDate,
+        DaysUntilEnd
+    }
+
+    private Column[] standardColumns = new Column[]
+    {
+    Column.Status,
+    Column.Category,
+    Column.Floor,
+    Column.StoreNumber,
+    Column.Price,
+    Column.SquareMeter,
+    Column.Description
+    };
+
+    private Column[] rentalDetailColumns = new Column[]
+    {
+    Column.Client,
+    Column.StartDate,
+    Column.EndDate,
+    Column.DaysUntilEnd
+    };
+
+    private List<Store> stores;
+    private List<Store> filteredStores;
+    private List<Order> orders;
+    private Column currentSortColumn = Column.Status;
+    private bool isAscending = true;
+    private string pageMessage = "";
+    private string reportDate;
+    private int numberOfFloors;
+    private List<double> uniqueSquareMeters;
+    private List<double> uniquePrices;
+    private bool showRentalDetails = true; // Default to true when filter is active
+                                           // Filter properties with auto-apply logic
+                                           // set - It runs when someone tries to change selectedFloorNumber to a new value (called value here).
+                                           // we first check if the new value is different from the current value.
+    private Store.Status? _selectedStatusFilter;
+    private Store.Status? selectedStatusFilter
+    {
+        get => _selectedStatusFilter;
+        set
+        {
+            if (_selectedStatusFilter != value)
+            {
+                _selectedStatusFilter = value;
+                ApplyFilters();
+            }
+        }
+    }
+    private string _selectedTimeframe; // Backing field for the timeframe filter
+    private string selectedTimeframe
+    {
+        get => _selectedTimeframe;
+        set
+        {
+            if (_selectedTimeframe != value)
+            {
+                _selectedTimeframe = value;
+                ApplyFilters(); // Automatically apply filters when the timeframe changes
+            }
+        }
+    }
+    private int? _selectedFloorNumber;
+    private int? selectedFloorNumber
+    {
+        get => _selectedFloorNumber;
+        set
+        {
+            if (_selectedFloorNumber != value)
+            {
+                _selectedFloorNumber = value;
+                ApplyFilters();
+            }
+        }
+    }
+
+    private double? _selectedSquareMeter;
+    private double? selectedSquareMeter
+    {
+        get => _selectedSquareMeter;
+        set
+        {
+            if (_selectedSquareMeter != value)
+            {
+                _selectedSquareMeter = value;
+                ApplyFilters();
+            }
+        }
+    }
+
+    private double? _selectedPrice;
+    private double? selectedPrice
+    {
+        get => _selectedPrice;
+        set
+        {
+            if (_selectedPrice != value)
+            {
+                _selectedPrice = value;
+                ApplyFilters();
+            }
+        }
+    }
+
+    private Dictionary<int, Order> storeToCurrentOrder;
+
+    protected async Task SetDefaults()
+    {
+        stores = await StoreService.Read();
+        orders = await OrderService.Read();
+        numberOfFloors = stores.Any() ? stores.Max(s => s.FloorNumber) : 0;
+        uniqueSquareMeters = stores.Select(s => s.SquareMeter).Distinct().OrderBy(sm => sm).ToList();
+        uniquePrices = stores.Select(s => s.Price).Distinct().OrderBy(p => p).ToList();
+        filteredStores = null;
+        pageMessage = "";
+        reportDate = DateTime.Now.ToString("MMMM dd, yyyy");
+
+        storeToCurrentOrder = new Dictionary<int, Order>();
+        var today = DateTime.Now;
+        foreach (var store in stores.Where(s => s.status == Store.Status.Rented))
+        {
+            var currentOrder = orders.FirstOrDefault(o => o.Store.Id == store.Id && o.RentalStartDate <= today && o.RentalEndDate >= today);
+            if (currentOrder != null)
+            {
+                storeToCurrentOrder[store.Id] = currentOrder;
+            }
+        }
+    }
+
+    private bool IsFilterMatch(Store store)
+    {
+        if (!string.IsNullOrEmpty(selectedTimeframe))
+        {
+            if (store.status != Store.Status.Rented ||
+                !storeToCurrentOrder.TryGetValue(store.Id, out var currentOrder) ||
+                !(currentOrder.RentalEndDate > DateTime.Now && currentOrder.RentalEndDate <= DateTime.Now.AddMonths(int.Parse(selectedTimeframe))))
+                return false;
+        }
+        else
+        {
+            if (selectedStatusFilter.HasValue && store.status != selectedStatusFilter.Value)
+                return false;
+        }
+
+        if (selectedFloorNumber.HasValue && store.FloorNumber != selectedFloorNumber.Value)
+            return false;
+
+        if (selectedSquareMeter.HasValue && store.SquareMeter != selectedSquareMeter.Value)
+            return false;
+
+        if (selectedPrice.HasValue && store.Price != selectedPrice.Value)
+            return false;
+
+        return true;
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        await SetDefaults();
+    }
+
+    private void ApplyFilters()
+    {
+        if (stores == null) return;
+
+        filteredStores = stores.Where(store => IsFilterMatch(store)).ToList();
+
+        if (string.IsNullOrEmpty(selectedTimeframe) || !showRentalDetails)
+        {
+            if (rentalDetailColumns.Contains(currentSortColumn))
+            {
+                currentSortColumn = Column.Status;
+                isAscending = true;
+            }
+        }
+
+        Sort(currentSortColumn);
+        pageMessage = "Filters applied";
+        StateHasChanged();
+    }
+
+
+    private void Sort(Column curColumn)
+    {
+        if (currentSortColumn == curColumn)
+        {
+            isAscending = !isAscending;
+        }
+        else
+        {
+            currentSortColumn = curColumn;
+            isAscending = true;
+        }
+
+        var targetList = filteredStores ?? stores;
+        switch (currentSortColumn)
+        {
+            case Column.Status:
+                targetList = isAscending ? targetList.OrderBy(s => s.status).ToList() : targetList.OrderByDescending(s => s.status).ToList();
+                pageMessage = isAscending ? "By Status ⬆" : "By Status ⬇";
+                break;
+            case Column.Category:
+                targetList = isAscending ? targetList.OrderBy(s => s.Category1?.Name).ToList() : targetList.OrderByDescending(s => s.Category1?.Name).ToList();
+                pageMessage = isAscending ? "By Category ⬆" : "By Category ⬇";
+                break;
+            case Column.Floor:
+                targetList = isAscending ? targetList.OrderBy(s => s.FloorNumber).ToList() : targetList.OrderByDescending(s => s.FloorNumber).ToList();
+                pageMessage = isAscending ? "By Floor ⬆" : "By Floor ⬇";
+                break;
+            case Column.StoreNumber:
+                targetList = isAscending ? targetList.OrderBy(s => s.StoreIn_AFloor_num).ToList() : targetList.OrderByDescending(s => s.StoreIn_AFloor_num).ToList();
+                pageMessage = isAscending ? "By Store Number ⬆" : "By Store Number ⬇";
+                break;
+            case Column.Price:
+                targetList = isAscending ? targetList.OrderBy(s => s.Price).ToList() : targetList.OrderByDescending(s => s.Price).ToList();
+                pageMessage = isAscending ? "By Price ⬆" : "By Price ⬇";
+                break;
+            case Column.SquareMeter:
+                targetList = isAscending ? targetList.OrderBy(s => s.SquareMeter).ToList() : targetList.OrderByDescending(s => s.SquareMeter).ToList();
+                pageMessage = isAscending ? "By Square Meter ⬆" : "By Square Meter ⬇";
+                break;
+            case Column.Description:
+                targetList = isAscending ? targetList.OrderBy(s => s.Description).ToList() : targetList.OrderByDescending(s => s.Description).ToList();
+                pageMessage = isAscending ? "By Description ⬆" : "By Description ⬇";
+                break;
+            case Column.Client:
+                targetList = isAscending
+                    ? targetList.OrderBy(s => storeToCurrentOrder.TryGetValue(s.Id, out var order) ? order.Client.Name : "").ToList()
+                    : targetList.OrderByDescending(s => storeToCurrentOrder.TryGetValue(s.Id, out var order) ? order.Client.Name : "").ToList();
+                pageMessage = isAscending ? "By Client ⬆" : "By Client ⬇";
+                break;
+            case Column.StartDate:
+                targetList = isAscending
+                    ? targetList.OrderBy(s => storeToCurrentOrder.TryGetValue(s.Id, out var order) ? order.RentalStartDate : DateTime.MinValue).ToList()
+                    : targetList.OrderByDescending(s => storeToCurrentOrder.TryGetValue(s.Id, out var order) ? order.RentalStartDate : DateTime.MaxValue).ToList();
+                pageMessage = isAscending ? "By Start Date ⬆" : "By Start Date ⬇";
+                break;
+            case Column.EndDate:
+                targetList = isAscending
+                    ? targetList.OrderBy(s => storeToCurrentOrder.TryGetValue(s.Id, out var order) ? order.RentalEndDate : DateTime.MinValue).ToList()
+                    : targetList.OrderByDescending(s => storeToCurrentOrder.TryGetValue(s.Id, out var order) ? order.RentalEndDate : DateTime.MaxValue).ToList();
+                pageMessage = isAscending ? "By End Date ⬆" : "By End Date ⬇";
+                break;
+            case Column.DaysUntilEnd:
+                targetList = isAscending
+                    ? targetList.OrderBy(s => storeToCurrentOrder.TryGetValue(s.Id, out var order) ? (order.RentalEndDate - DateTime.Today).Days : int.MaxValue).ToList()
+                    : targetList.OrderByDescending(s => storeToCurrentOrder.TryGetValue(s.Id, out var order) ? (order.RentalEndDate - DateTime.Today).Days : int.MinValue).ToList();
+                pageMessage = isAscending ? "By Days Until End ⬆" : "By Days Until End ⬇";
+                break;
+        }
+        if (filteredStores != null)
+            filteredStores = targetList;
+        else
+            stores = targetList;
+
+        StateHasChanged();
+    }
+
+    private string GetColumnName(Column column)
+    {
+        return column switch
+        {
+            Column.Status => "Status",
+            Column.Category => "Category",
+            Column.Floor => "Floor",
+            Column.StoreNumber => "Store Number",
+            Column.Price => "Price",
+            Column.SquareMeter => "Square Meter",
+            Column.Description => "Description",
+            Column.Client => "Client",
+            Column.StartDate => "Start Date",
+            Column.EndDate => "End Date",
+            Column.DaysUntilEnd => "Days Until End",
+            _ => column.ToString()
+        };
+    }
+
+    private async Task PrintReport()
+    {
+        await JSRuntime.InvokeVoidAsync("window.print");
+    }
+
+    private void ResetFilters()
+    {
+        selectedStatusFilter = null;
+        selectedFloorNumber = null;
+        selectedSquareMeter = null;
+        selectedPrice = null;
+        selectedTimeframe = "";
+        showRentalDetails = false;
+        pageMessage = "Filters reset";
+        ApplyFilters();
+    }
+}

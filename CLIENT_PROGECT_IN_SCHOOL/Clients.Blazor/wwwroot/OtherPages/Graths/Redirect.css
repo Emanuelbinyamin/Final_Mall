@@ -1,0 +1,184 @@
+﻿/* Import fonts from Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Lora&display=swap');
+
+/* Center the main content */
+.report-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    min-height: 100vh;
+    background: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), url('../../images/FrontHomes/frontHome1.jpg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
+/* Style the year selection form */
+.year-select-form {
+    background: linear-gradient(to bottom, #ffffff, #ddad6a);
+    padding: 2rem;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    max-width: 500px;
+    width: 100%;
+    text-align: center;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+}
+
+    .year-select-form:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+    }
+
+/* Style the select dropdown */
+#yearSelect {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid #ced4da;
+    border-radius: 5px;
+    font-size: 1.1rem;
+    font-family: 'Roboto', sans-serif;
+    transition: border-color 0.3s ease;
+}
+
+    #yearSelect:focus {
+        border-color: #ff6200;
+        outline: none;
+    }
+
+/* Style the Go button */
+.go-button {
+    margin-top: 1rem;
+    padding: 0.75rem 1.5rem;
+    font-size: 1.1rem;
+    border-radius: 5px;
+    background-color: #ff6200;
+    color: white;
+    border: none;
+    transition: background-color 0.3s ease, transform 0.2s ease;
+}
+
+    .go-button:hover {
+        background-color: #cc4d00;
+        transform: scale(1.05) rotate(2deg);
+    }
+
+    .go-button:disabled {
+        background-color: #ced4da;
+        cursor: not-allowed;
+    }
+
+/* Style the report links section */
+.report-links {
+    margin-top: 2rem;
+    text-align: center;
+}
+
+    .report-links h4 {
+        font-size: 1.75rem;
+        color: #ffcc00;
+        margin-bottom: 1.5rem;
+        font-family: 'Lora', serif;
+    }
+
+    .report-links ul {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+        list-style: none;
+        padding: 0;
+    }
+
+    .report-links li {
+        flex: 0 0 auto;
+    }
+
+.report-btn {
+    position: relative;
+    padding: 0.75rem 1.5rem;
+    font-size: 1.1rem;
+    border-radius: 50px;
+    background-color: #ffffff;
+    color: #ff6200;
+    border: 2px solid #ff6200;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    font-family: 'Roboto', sans-serif;
+}
+
+    .report-btn:hover {
+        background-color: #ff6200;
+        color: white;
+        border-color: #ff6200;
+        box-shadow: 0 10px 30px rgba(255, 98, 0, 0.4);
+        text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+    }
+
+    /* Ripple effect on hover for report buttons */
+    .report-btn::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 300%;
+        height: 300%;
+        background: rgba(255, 98, 0, 0.2);
+        border-radius: 50%;
+        transform: translate(-50%, -50%) scale(0);
+        transition: transform 0.7s ease;
+    }
+
+    .report-btn:hover::after {
+        transform: translate(-50%, -50%) scale(1);
+    }
+
+/* Style the Select a Year heading */
+h3 {
+    font-size: 2.5rem;
+    color: #ff6200;
+    margin-bottom: 1.5rem;
+    text-align: center;
+    font-family: 'Lora', serif;
+}
+
+/* Style the loading message */
+.loading-message {
+    font-size: 1.2rem;
+    color: #ff6200;
+    margin-top: 1rem;
+    text-align: center;
+    font-family: 'Roboto', sans-serif;
+}
+
+/* Style the info message */
+.info-message {
+    color: #ff6200;
+    font-size: 1.1rem;
+    font-family: 'Roboto', sans-serif;
+}
+
+/* Style the form label */
+.year-select-form label {
+    font-size: 1.1rem;
+    font-weight: 500;
+    font-family: 'Roboto', sans-serif;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+    .report-links ul {
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .report-btn {
+        width: 100%;
+        text-align: center;
+    }
+}

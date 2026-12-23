@@ -1,0 +1,764 @@
+﻿
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+
+/*########################################################################*/
+.floor-container {
+    position: relative;
+    margin-top: 7% !important;
+    margin-left: 0%;
+}
+
+/* Main navigation container for parking floors */
+.floor_store_show_parking {
+    position: absolute;
+    bottom: 10px;
+    left: 50%; /* Centers it horizontally */
+    transform: translateX(-50%); /* Adjusts for its own width to center perfectly */
+    display: flex; /* Aligns children (buttons and text) horizontally */
+    justify-content: center;
+    align-items: center; /* Vertically aligns items */
+    gap: 10px; /* Space between buttons and text */
+    background: rgba(255, 255, 255, 0.8);
+    padding: 10px 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+
+    /* Styling for the navigation arrow buttons */
+    .floor_store_show_parking .nav-arrow {
+        background: #f0f0f0;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        padding: 5px 10px;
+        font-size: 18px;
+        cursor: pointer;
+        transition: background 0.3s ease;
+    }
+
+        .floor_store_show_parking .nav-arrow:hover {
+            background: #e0e0e0;
+        }
+
+        .floor_store_show_parking .nav-arrow:disabled {
+            background: #f0f0f0;
+            color: #ccc;
+            cursor: not-allowed;
+        }
+
+    /* Styling for the floor text within the span */
+    .floor_store_show_parking span {
+        font-size: 20px; /* Larger text for prominence */
+        font-weight: bold; /* Bold for emphasis */
+        color: #333; /* Dark gray for readability */
+        text-transform: uppercase; /* Uppercase for a strong presence */
+    }
+
+/*########################################################################*/
+/*########################################################################*/
+
+.floor-container {
+    width: 80%;
+    height: 60vh;
+    max-width: 1600px; /* Optional: prevent exceeding original design size */
+    background-color: rgba(0, 0, 0, 0.1);
+    margin: auto; /* Center horizontally with vertical margin */
+    border-radius: 3px;
+    background: linear-gradient(45deg, #30332f, #4d4d4d);
+    box-shadow: 0 0 40px rgba(255, 223, 0, 0.3);
+    border: 1px solid rgba(255, 215, 0, 0.3);
+    margin-top: 2%;
+    margin-left: 10%;
+    transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    will-change: transform, width, height;
+}
+
+    .floor-container.fullscreen {
+        left: 0;
+        top: 0;
+        width: 100% !important;
+        height: 100vh !important;
+        border-radius: 0;
+        margin: 0;
+        z-index: 1000;
+        box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+    }
+
+@keyframes gentleScale {
+    from {
+        transform: scale(0.98);
+    }
+
+    to {
+        transform: scale(1);
+    }
+}
+
+.floor-container.fullscreen {
+    animation: gentleScale 0.3s ease-out;
+}
+
+.regular-store {
+    width: 7%;
+    height: 7%;
+    background-color: #e0e0e0;
+    border: 1px solid #999;
+    text-align: center;
+    font-family: 'Roboto', sans-serif;
+    font-size: 1vw;
+    line-height: 1.2; /* Adjusted for better spacing */
+    background: linear-gradient(145deg, #dbb7b7, #78765e);
+    border-color: #e6e6e6;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1), inset 0 0 10px rgba(255, 255, 255, 0.3);
+    color: #c8e1f5;
+    white-space: normal; /* Allow text to wrap */
+    padding: 2px;
+}
+
+.large-store {
+    width: 10.67%;
+    height: 26.67%;
+    background-color: #d0d0ff;
+    border: 2px solid #666;
+    text-align: center;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 1.2vw;
+    font-weight: 600;
+    line-height: 1.3;
+    background: linear-gradient(145deg, #2c3e50, #34495e);
+    border-color: #3a536b;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3), inset 0 0 15px rgba(255, 255, 255, 0.2);
+    color: #ecf0f1;
+    text-transform: uppercase;
+    letter-spacing: 2px; /* Reduced from 4px for better fit */
+    white-space: normal; /* Allow wrapping */
+    word-break: break-word; /* Break long words */
+    padding: 4px;
+}
+
+.stand {
+    width: 7%;
+    height: 6%;
+    border: 1px solid #d0a000;
+    text-align: center;
+    font-family: 'Roboto', sans-serif;
+    font-size: 0.8vw;
+    line-height: 1.1;
+    background: linear-gradient(145deg, #424d3d, #635a3c);
+    border-color: #d4af37;
+    box-shadow: 0 4px 20px rgba(212, 175, 55, 0.2), inset 0 0 10px rgba(255, 255, 255, 0.3);
+    color: #eefbff;
+    font-style: italic;
+    padding: 2px;
+}
+/* Hover Effects */
+.regular-store:hover {
+    transform: scale(1.08) translateZ(20px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2), inset 0 0 15px rgba(255, 255, 255, 0.4);
+    z-index: 1000;
+}
+
+.large-store:hover {
+    transform: scale(1.05) translateZ(30px);
+    background: linear-gradient(145deg, #34495e, #2c3e50);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+}
+
+.stand:hover {
+    transform: scale(1.15) rotate(2deg) translateZ(20px);
+    box-shadow: 0 8px 30px rgba(212, 175, 55, 0.3);
+}
+
+/*/////*/
+.entrance {
+    width: 9%;
+    height: 4.4%;
+    background-color: #a4c4b9;
+    border: 2px solid #a24fae;
+    text-align: center;
+    font-family: Arial, sans-serif;
+    font-size: 1.05vw;
+    line-height: 4.17%;
+}
+
+.moving-stairs {
+    width: 9%;
+    height: 18%;
+    text-align: center;
+    font-family: Arial, sans-serif;
+    font-size: 0.75vw;
+    line-height: 10%;
+}
+
+.elevator, .restroom, .staircase {
+    width: 4%;
+    height: 8%;
+    background-color: aliceblue;
+}
+
+    .elevator img, .restroom img, .staircase img, .moving-stairs img {
+        width: 100%;
+        height: 100%;
+    }
+
+/* Center content inside each element */
+.moving-stairs,
+.elevator,
+.restroom,
+.staircase,
+.stand,
+.large-store,
+.regular-store,
+.entrance {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+}
+
+/* Base Store Styles */
+.regular-store, .large-store, .stand {
+    transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    cursor: pointer;
+    border: 1px solid;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    transform-style: preserve-3d;
+    perspective: 1000px;
+}
+
+.user-past {
+    border: 1px dashed #6c757d;
+    opacity: 0.8;
+}
+
+.user-owned {
+    background: linear-gradient(45deg, rgba(255, 255, 255, 0.8), rgb(160, 86, 190, 0.50)) !important;
+    border: 2px solid #2196F3 !important;
+    box-shadow: 0 0 30px rgba(33, 150, 243, 0.3), inset 0 0 15px rgba(255, 255, 255, 0.4) !important;
+}
+    /* User Owned - Checkmark Badge */
+    .user-owned::before {
+        content: "⏰";
+        position: absolute;
+        top: 3px;
+        left: -7px;
+        background: #f58c46;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: bold;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        z-index: 1;
+    }
+/* User Pending Styles */
+.user-pending {
+    border: 2px solid #ffc107;
+    animation: pending-pulse 2s infinite;
+}
+
+    .user-pending::after {
+        content: "⏳";
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        font-size: 1.2em;
+        color: #ffc107;
+        text-shadow: 0 0 5px rgba(255,193,7,0.5);
+    }
+
+@keyframes pending-pulse {
+    0% {
+        box-shadow: 0 0 10px rgba(255,193,7,0.5);
+    }
+
+    50% {
+        box-shadow: 0 0 20px rgba(255,193,7,0.8);
+    }
+
+    100% {
+        box-shadow: 0 0 10px rgba(255,193,7,0.5);
+    }
+}
+.user-rented {
+    border: 2px solid #fffac0 !important;
+    background: linear-gradient(45deg, rgba(212, 175, 55, 0.2), rgba(255, 255, 255, 0.3)) !important;
+    box-shadow: 0 0 30px rgba(212, 175, 55, 0.4), inset 0 0 15px rgba(0, 0, 0, 0.5) !important;
+    font-size: 1.2vw;
+    color: #e4e03e;
+    z-index: 10;
+}
+
+    /* Special Indicator for User-Rented Stores */
+    .user-rented::after {
+        content: "👑"; /* Crown icon to signify user ownership */
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        font-size: 1.2em;
+        color: #fffac0;
+        text-shadow: 0 0 10px rgba(212, 175, 55, 0.7), 0 2px 4px rgba(0, 0, 0, 0.3);
+        transform: rotate(15deg);
+        animation: glowPulse 2s ease-in-out infinite;
+        z-index: 11;
+    }
+
+.editing-store {
+    border: 3px solid #ff0000;
+    box-shadow: 0 0 3px 6px #17a2b8 !important;
+    transform: scale(1.15);
+    z-index: 1000;
+    pointer-events: none; /* Prevents clicks entirely */
+}
+/* Add to order.css */
+.floor-container.edit-mode .regular-store:not(.editing-store),
+.floor-container.edit-mode .large-store:not(.editing-store),
+.floor-container.edit-mode .stand:not(.editing-store) {
+    pointer-events: none;
+    cursor: no-drop;
+    opacity: 0.6;
+}
+
+/* Ensure the editing store remains interactive */
+.floor-container.edit-mode .editing-store {
+    pointer-events: auto; /* Allows clicking */
+    cursor: pointer; /* Default cursor for clickable items */
+    opacity: 1; /* Full opacity for the editing store */
+}
+
+.not-allowed {
+    cursor: no-drop;
+    pointer-events: none;
+    opacity: 0.5;
+}
+/* Animation for the crown glow */
+@keyframes glowPulse {
+    0% {
+        text-shadow: 0 0 10px rgba(212, 175, 55, 0.7), 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    50% {
+        text-shadow: 0 0 20px rgba(212, 175, 55, 1), 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    100% {
+        text-shadow: 0 0 10px rgba(212, 175, 55, 0.7), 0 2px 4px rgba(0, 0, 0, 0.3);
+    }
+}
+
+/* Status Indicators Upgrade */
+.status-available {
+    background: linear-gradient(45deg, rgba(76, 175, 80, 0.1), rgba(255, 255, 255, 0.2)) !important;
+    box-shadow: 0 0 20px rgba(76, 175, 80, 0.2) !important;
+    border: 2px solid #6fc287 !important;
+    color: #9abde0 !important;
+    font-size: 0.95vw !important;
+}
+
+.rentable-store {
+    border: 3px dashed #191616 !important;
+    background-color: #6c757d !important;
+    color: aliceblue !important;
+    animation: highlight-glow 1.5s ease-in-out infinite !important;
+    z-index: 1001 !important;
+}
+/* Current Store Highlight */
+.current-store {
+    animation: store-glow 2s infinite;
+    border: 4px solid rgba(0, 0, 0, 0.2) !important;
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.5), inset 0 0 15px #cf3939 !important;
+    transform: scale(1.05);
+    z-index: 999 !important;
+    font-size: 0.95vw !important;
+}
+/* Current Store Highlight can buy */
+.current-storeCanBuy {
+    animation: store-glow 2s infinite;
+    border: 4px solid rgba(0, 0, 0, 0.2) !important;
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.5), inset 0 0 15px #32e21e !important;
+    transform: scale(1.05);
+    z-index: 999 !important;
+    font-size: 0.95vw !important;
+}
+
+.clietsToSeeItsStore {
+    background: linear-gradient(45deg, rgba(255, 152, 0, 0.1), rgba(255, 255, 255, 0.2)) !important;
+    border: 3px double rgb(160, 86, 190, 0.50) !important;
+    box-shadow: 0 0 20px #17a2b8 !important;
+    animation: pulse 2s infinite;
+    z-index: 10;
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(1.1);
+    }
+
+    50% {
+        transform: scale(1.45);
+    }
+
+    100% {
+        transform: scale(1.1);
+    }
+}
+
+@media (max-width: 768px) {
+    .floor-container {
+        width: 95%;
+        height: 50vh;
+    }
+
+    .regular-store {
+        font-size: clamp(0.4rem, 0.6vw, 0.6rem);
+    }
+
+    .large-store {
+        font-size: clamp(0.4rem, 0.5vw, 0.5rem); /* Further reduced */
+        letter-spacing: 0.5px;
+        line-height: 1.1; /* Tighter for wrapping */
+    }
+
+    .stand {
+        font-size: clamp(0.35rem, 0.5vw, 0.5rem);
+    }
+
+    .next_backB {
+        padding: 0.8rem 1.2rem;
+        font-size: 0.9rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .regular-store {
+        font-size: clamp(0.3rem, 0.5vw, 0.5rem);
+        padding: 1px;
+    }
+
+    .large-store {
+        font-size: clamp(0.3rem, 0.45vw, 0.45rem); /* Even smaller */
+        letter-spacing: 0.3px;
+        padding: 2px;
+    }
+
+    .stand {
+        font-size: clamp(0.25rem, 0.4vw, 0.4rem);
+        padding: 1px;
+    }
+}
+
+@keyframes float {
+    0% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-6px);
+    }
+
+    100% {
+        transform: translateY(0);
+    }
+}
+/* Animations */
+@keyframes sparkle {
+    0% {
+        opacity: 0.8;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.2);
+    }
+
+    100% {
+        opacity: 0.8;
+        transform: scale(1);
+    }
+}
+
+@keyframes store-glow {
+    0% {
+        box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+    }
+
+    50% {
+        box-shadow: 0 0 30px rgba(212, 175, 55, 0.5);
+    }
+
+    100% {
+        box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+    }
+}
+
+/* Enhanced CSS with Animations & Effects */
+:root {
+    --primary-color: #2c3e50;
+    --secondary-color: #3498db;
+    --accent-color: #e74c3c;
+    --success-color: #2ecc71;
+    --text-color: #333;
+    --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* End content & action the Mall.*/
+/*########################################################################*/
+
+
+/*########################################################################*/
+/* Start Next & Prev Buttons to navigate the mall & orders : */
+
+.next_backB {
+    background: linear-gradient(135deg, var(--primary-color), #34495e);
+    color: white;
+    padding: 1rem 2rem;
+    border-radius: 30px;
+    transition: all 0.3s ease;
+    position: fixed;
+    bottom: 15%;
+    right: 3%;
+}
+
+    .next_backB:hover {
+        transform: translateX(5px);
+        box-shadow: 0 4px 15px rgba(44, 62, 80, 0.3);
+    }
+
+/* End Next & Back Buttons */
+/*########################################################################*/
+
+
+/*########################################################################*/
+/* Strat Media & amimation till now: */
+
+@keyframes slideIn {
+    from {
+        transform: translateY(20px);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 768px) {
+
+    .floor-container {
+        width: 95%;
+        height: 50vh;
+    }
+
+    .regular-store, .large-store, .stand {
+        font-size: 0.6rem;
+    }
+
+    .next_backB {
+        padding: 0.8rem 1.2rem;
+        font-size: 0.9rem;
+    }
+}
+
+/* End media & amimation till now. */
+/*########################################################################*/
+.modal-close-btn {
+    position: absolute;
+    top: 0rem;
+    right: 0.5rem;
+    background: none;
+    border: none;
+    font-size: 2.2rem;
+    color: #666;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+    .modal-close-btn:hover {
+        color: #e74c3c;
+        transform: rotate(90deg) scale(1.2);
+    }
+
+
+/*########################################################################*/
+/* Start Parking CSS */
+
+.road {
+    position: fixed;
+    top: 42.5%;
+    left: 2%;
+    width: 96%;
+    height: 15%;
+    background-image: url('../images/Icons/road.png');
+    background-position: center;
+}
+
+.gym:hover img {
+    transform: scale(1.05) rotate(-2deg);
+}
+
+.parking-area {
+    position: absolute;
+    width: 35%;
+    height: 15%;
+    background: #857d7d;
+    border-radius: 8px;
+    padding: 1%;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+}
+
+.parking-icon {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 30px;
+    filter: drop-shadow(0 8px 4px #34495e);
+}
+
+.parking-spots {
+    display: flex;
+    justify-content: stretch;
+    height: 100%;
+}
+
+.parking-space {
+    width: 12%;
+    background: #666;
+    border: 2px dashed #999;
+    position: relative;
+    transition: all 0.3s ease;
+}
+
+    .parking-space img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+
+
+/* End Parking CSS */
+/*########################################################################*/
+
+/*########################################################################*/
+/* Start Gym CSS */
+
+/* Gym + arms container */
+.gym-container {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 40px;
+    z-index: 500;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+
+/* Arms */
+.gym-arm-left,
+.gym-arm-right {
+    height: 70px;
+    width: auto;
+}
+
+.gym img {
+    height: 150px; 
+    filter: drop-shadow(0 0 10px rgba(255,223,0,0.5));
+    transition: transform 0.3s ease;
+}
+
+.gym-arm-left, .gym-arm-right {
+    height: 100px;
+    animation: arm-float 4s ease-in-out infinite;
+}
+
+@keyframes arm-float {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+.maintenance-unit {
+    position: absolute;
+    width: 80px;
+    height: 80px;
+    background: rgba(50,50,50,0.9);
+    border-radius: 8px;
+    padding: 10px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.3);
+}
+
+.hvac-icon {
+    width: 100%;
+    height: 100%;
+    animation: hvac-hum 2s infinite;
+}
+
+.airflow {
+    position: absolute;
+    top: 35%;
+    width: 80%;
+    height: 20px;
+    background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(200,200,255,0.3) 50%, rgba(255,255,255,0) 100% );
+    animation: air-flow 2s linear infinite;
+}
+
+.electrical-icon {
+    width: 100%;
+    height: 100%;
+    filter: brightness(1.2);
+}
+
+
+@keyframes hvac-hum {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
+
+    50% {
+        transform: scale(1.05);
+        opacity: 1;
+    }
+}
+
+@keyframes air-flow {
+    0% {
+        transform: translateX(-60%);
+    }
+
+    100% {
+        transform: translateX(0%);
+    }
+}
+
+/* End Gym CSS */
+/*########################################################################*/
+/*########################################################################*/

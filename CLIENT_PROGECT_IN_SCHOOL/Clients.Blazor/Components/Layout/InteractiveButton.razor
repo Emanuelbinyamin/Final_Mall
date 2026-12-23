@@ -1,0 +1,35 @@
+﻿@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@using System.ComponentModel.DataAnnotations;
+@inject NavigationManager Navigation
+@inject UserStateService UserStateService
+@inject ManagerService ManagerService
+@inject SessionStorageService SessionStorageService
+
+<button class="profile-button" @onclick="GoToLogin">
+    <img src="images/icons/profile.png" class="logo-image" />
+</button>
+@code {
+
+    private async Task GoToLogin()
+    {
+        Console.WriteLine("Navigating to login...");
+
+        // Get current path without domain
+        var returnPath = Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery;
+        //Navigation.Uri : Gets the current full URL as a string(e.g., "https://chat.deepseek.com/a/chat/s/abc123").
+
+        // Navigation.ToAbsoluteUri(Navigation.Uri) Converts the string URL to a System.Uri object.
+        // This lets us access URL components(path, query, etc.) cleanly
+
+        // .PathAndQuery Extracts just the path + query string portion:
+        // From https://chat.deepseek.com/a/chat/s/abc123?filter=test
+        // Returns "/a/chat/s/abc123?filter=test"
+        UserStateService.PageFromThereCame = returnPath;
+        await SessionStorageService.SetItemAsync("PageFromThereCame", returnPath);
+        Navigation.NavigateTo(
+            $"/login"
+        );
+    }
+}

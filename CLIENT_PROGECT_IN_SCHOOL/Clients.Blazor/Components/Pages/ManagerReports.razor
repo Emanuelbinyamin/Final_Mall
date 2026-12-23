@@ -1,0 +1,485 @@
+﻿@page "/reports"
+@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject NavigationManager Navigation
+
+@inject ReportService ReportService
+@inject OrderService OrderService
+@inject StoreService StoreService
+@inject ClientService ClientService
+@inject ManagerService ManagerService
+
+@inject UserStateService UserStateService
+@inject SessionStorageService SessionStorageService
+@inject FileService FileService
+
+@using Components.Layout
+@layout ManagerLayout
+<link href="otherpages/ManagerView/reports.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<title>Manager - Reports</title>
+@********************* -> Start of the code's body <- ******************** *@
+
+@if (isLoading)
+{
+    <div class="royal-loading">
+        <div class="message">
+            Please wait while we prepare your experience...
+        </div>
+    </div>
+}
+else if (curManager != null)
+{
+    @if (isShowPageMessage)
+    {
+        <div class="backdrop">
+            <div class="confirmation-dialog">
+                <h1 class="confirmation-text">@pageMessage</h1>
+                <div class="button-group">
+                    @if (reportToDelete == null)
+                    {
+                        <button class="confirm-button" @onclick="ClearMessage">Close</button>
+                    }
+                    else
+                    {
+                        <button class="confirm-button" @onclick="DeleteReport">Yes</button>
+                        <button class="cancel-button" @onclick="ClearMessage">No</button>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    <div class="manager-reports-container">
+        <h1 class="reports-title">Manager Reports Dashboard</h1>
+
+        <!-- Filter Section -->
+        <div class="filter-section">
+            <h3>Filter Reports</h3>
+            <div class="filter-groups-container">
+                <div class="filter-group">
+                    <label>Store</label>
+                    <InputSelect @bind-Value="selectedStoreId" class="filter-input" @oninput="OnStoreFilterChanged">
+                        <option value="-1">All Stores</option>
+                        @if (stores != null)
+                        {
+                            @foreach (var store in stores)
+                            {
+                                <option value="@store.Id">@store.Description @store.StoreIn_AFloor_num (Floor @store.FloorNumber)</option>
+                            }
+                        }
+                    </InputSelect>
+                </div>
+                <div class="filter-group">
+                    <label>Client</label>
+                    <InputSelect @bind-Value="selectedClientId" class="filter-input" @oninput="OnClientFilterChanged">
+                        <option value="-1">All Clients</option>
+                        @if (clients != null)
+                        {
+                            @foreach (var client in clients)
+                            {
+                                <option value="@client.Id">@client.Name (@client.Email)</option>
+                            }
+                        }
+                    </InputSelect>
+                </div>
+                <div class="filter-group">
+                    <label>Priority</label>
+                    <InputSelect @bind-Value="selectedPriority" class="filter-input" @oninput="OnPriorityFilterChanged">
+                        <option value="">All Priorities</option>
+                        @foreach (PriorityLevel pri in Enum.GetValues(typeof(PriorityLevel)))
+                        {
+                            <option value="@pri">@pri</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="filter-group">
+                    <label>Status</label>
+                    <InputSelect @bind-Value="selectedStatus" class="filter-input">
+                        <option value="unfinished">All Unfinished Statuses</option>
+                        <option value="all">All Statuses</option>
+                        @foreach (ReportStatus stat in Enum.GetValues(typeof(ReportStatus)))
+                        {
+                            <option value="@stat.ToString()">@stat</option>
+                        }
+                    </InputSelect>
+                </div>
+            </div>
+            <div class="filter-actions">
+                <button class="reset-button" @onclick="ResetFilters">Reset Filters</button>
+            </div>
+        </div>
+        <div class="filter-count">
+            <p>Showing @filteredReports.Count report@(filteredReports.Count != 1 ? "s" : "")</p>
+        </div>
+        <!-- Reports List -->
+        @if (filteredReports != null && filteredReports.Any())
+        {
+            <ul class="reports-list">
+                @foreach (var report in filteredReports.OrderByDescending(r => r.DateReport))
+                {
+                    <li class="report-item status-@report.Status.ToString().ToLower()">
+                        <div class="report-content">
+                            <div class="report-details">
+                                <p><b>Report ID:</b> @report.Id</p>
+                                <p><b>Order:</b> #@orders?.FirstOrDefault(o => o.Id == report.Order?.Id)?.Id - @report.Order?.Store?.Description</p>
+                                <p><b>Client:</b> @report.Order?.Client?.Name (@report.Order?.Client?.Email)</p>
+                                <p class="report-category category-@report.Category.ToString().ToLower()"><b>Category:</b> @report.Category</p>
+                                <p class="report-description"><b>Description:</b><br />@((MarkupString)report.Description.Replace("\n", "<br />"))</p>                                <p><b>Date:</b> @report.DateReport.ToString("dd/MM/yyyy HH:mm")</p>
+                                <p><b>Status:</b> <span class="report-status">@report.Status</span></p>
+                                <p><b>Priority:</b> <span class="badge priority-@report.Priority.ToString().ToLower()">@report.Priority</span></p>
+                            </div>
+                            @if (!string.IsNullOrEmpty(report.Picture))
+                            {
+                                <div class="report-image-container">
+                                    <a href="@($"{FileService.Folder4Display}/Reports/{report.Picture}")" target="_blank">
+                                        <img src="@($"{FileService.Folder4Display}/Reports/{report.Picture}")" alt="Report Image" class="report-image" />
+                                    </a>
+                                </div>
+                            }
+                        </div>
+                        <div class="manager-actions">
+                            <EditForm Model="report" OnValidSubmit="() => UpdateReport(report)">
+                                <DataAnnotationsValidator />
+                                <ValidationSummary />
+                                <div class="form-group">
+                                    <label>Status</label>
+                                    <InputSelect @bind-Value="report.Status" class="input-field" disabled="@(!CanShowUpdateButtonAsync(report).Result)">
+                                        @foreach (ReportStatus stat in Enum.GetValues(typeof(ReportStatus)))
+                                        {
+                                            <option value="@stat">@stat</option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                                <div class="form-group">
+                                    <label>Resolution Note</label>
+                                    <InputTextArea @bind-Value="report.ResolutionNote" class="input-field" disabled="@(!CanShowUpdateButtonAsync(report).Result)" placeholder="Add or edit resolution note..." />
+                                </div>
+                                <div class="action-buttons">
+                                    @if (CanShowUpdateButtonAsync(report).Result)
+                                    {
+                                        <button type="submit" class="submit-button">Update</button>
+                                    }
+                                    @if (report.Status == ReportStatus.Resolved && report.Order?.RentalEndDate < DateTime.Now)
+                                    {
+                                        <button type="button" class="delete-button" @onclick="() => ConfirmDeleteReport(report)">Delete Report</button>
+                                    }
+                                </div>
+                            </EditForm>
+                            @if (updateErrors.Any())
+                            {
+                                <div class="error-messages">
+                                    <ul>
+                                        @foreach (var error in updateErrors)
+                                        {
+                                            <li>@error</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(report.ResolutionNote))
+                        {
+                            <div class="manager-response-container">
+                                <div class="manager-response">
+                                    <p><b>Resolution Note:</b> @((MarkupString)report.ResolutionNote.Replace("\n", "<br />"))</p>
+                                </div>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <div class="no-reports-container">
+                <div class="no-reports-message">
+                    <img src="images/icons/no-reports.png" alt="No reports" class="empty-reports-icon" />
+                    <h3>No Reports Found</h3>
+                    <p>Adjust filters or check back later.</p>
+                </div>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="backdrop">
+        <div class="confirmation-dialog">
+            <h1 class="confirmation-text">You Don't Exist</h1>
+            <div class="button-group">
+                <button class="confirm-button" @onclick='() => Navigation.NavigateTo("/login")'>Log-In</button>
+            </div>
+        </div>
+    </div>
+}
+
+@********************* -> End the code's body <- ******************** *@
+
+@code {
+    private bool isLoading = true;
+
+    private List<Report>? reports;
+    private List<Report> filteredReports = new List<Report>();
+    private List<Report> allReports = new List<Report>();
+    private List<Store>? stores;
+    private List<Client>? clients;
+    private List<Order>? orders;
+    private int selectedStoreId = -1;
+    private int selectedClientId = -1;
+    private PriorityLevel? selectedPriority = null;
+    private Manager curManager;
+    private bool isShowPageMessage = false;
+    private string pageMessage = "";
+    private Report? reportToDelete = null;
+    private void ClearMessage()
+    {
+        isShowPageMessage = false;
+        pageMessage = "";
+        reportToDelete = null;
+    }
+    private string _selectedStatus = "unfinished";
+
+    private string selectedStatus
+    {
+        get => _selectedStatus;
+        set
+        {
+            if (_selectedStatus != value)
+            {
+                _selectedStatus = value;
+                FilterReports();
+            }
+        }
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        allReports = await ReportService.Read();
+        reports = await ReportService.Read();
+        stores = await StoreService.Read();
+        clients = await ClientService.Read();
+        orders = await OrderService.Read();
+        FilterReports();
+
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Restore user state from session storage if not already set
+            if (!UserStateService.IsLoggedIn)
+            {
+                var email = await SessionStorageService.GetItemAsync("userEmail");
+                var roleString = await SessionStorageService.GetItemAsync("userRole");
+
+                if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(roleString) && Enum.TryParse<UserRole>(roleString, out var role))
+                {
+                    UserStateService.Email = email;
+                    UserStateService.Role = role;
+                }
+            }
+
+            // Check if the user is a manager and apply filters
+            if (UserStateService.IsLoggedIn && UserStateService.Role == UserRole.Manager)
+            {
+                curManager = await ManagerService.GetByEmail(UserStateService.Email);
+                if (curManager != null)
+                {
+                    // Apply filter if a client ID is stored in session storage
+                    var storedClientId = await SessionStorageService.GetItemAsync("SelectedClientId");
+                    if (int.TryParse(storedClientId, out int clientId))
+                    {
+                        selectedClientId = clientId;
+                        await SessionStorageService.RemoveItemAsync("SelectedClientId"); // Clear after applying
+                        FilterReports();
+                        // Apply the same check as in OnClientFilterChanged
+                        if (selectedStatus == "unfinished" && filteredReports.Count == 0 && selectedClientId != -1)
+                        {
+                            if (reports.Any(r => r.Order?.Client?.Id == selectedClientId))
+                            {
+                                _selectedStatus = "all";
+                                FilterReports();
+                            }
+                        }
+                    }
+                    var storeId = await SessionStorageService.GetItemAsync("selectedStoreId");
+                    if (int.TryParse(storeId, out int storeid))
+                    {
+                        selectedStoreId = storeid;
+                        await SessionStorageService.RemoveItemAsync("selectedStoreId"); // Clear after applying
+                        FilterReports();
+                        // Apply the same check as in OnClientFilterChanged
+                        if (selectedStatus == "unfinished" && filteredReports.Count == 0 && selectedStoreId != -1)
+                        {
+                            if (reports.Any(r => r.Order?.Store?.Id == selectedStoreId))
+                            {
+                                _selectedStatus = "all";
+                                FilterReports();
+                            }
+                        }
+                    }
+                }
+            }
+            isLoading = false;  // Done checking, update the state
+            StateHasChanged();
+        }
+    }
+
+    // Centralized filtering method
+    private void FilterReports()
+    {
+        filteredReports = reports?.Where(r => IsReportFilterOk(r)).ToList() ?? new List<Report>();
+        StateHasChanged();
+    }
+
+    private bool IsReportFilterOk(Report report)
+    {
+        // Store filter
+        if (selectedStoreId != -1 && report.Order?.Store?.Id != selectedStoreId)
+            return false;
+
+        // Client filter
+        if (selectedClientId != -1 && report.Order?.Client?.Id != selectedClientId)
+            return false;
+
+        // Priority filter
+        if (selectedPriority.HasValue && report.Priority != selectedPriority.Value)
+            return false;
+
+        // Status filter
+        if (selectedStatus == "unfinished")
+        {
+            if (report.Status == ReportStatus.Resolved)
+                return false;
+        }
+        else if (selectedStatus == "all")
+        {
+            // No filtering, include all statuses
+        }
+        else if (Enum.TryParse<ReportStatus>(selectedStatus, out var status))
+        {
+            if (report.Status != status)
+                return false;
+        }
+        else
+        {
+            return false; // Handle invalid value, default to no reports
+        }
+        return true;
+    }
+    // Event handlers for filter changes
+    private void OnStoreFilterChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int storeId))
+        {
+            selectedStoreId = storeId;
+            FilterReports();
+            if (selectedStatus == "unfinished" && filteredReports.Count == 0 && selectedStoreId != -1)
+            {
+                if (reports.Any(r => r.Order?.Store?.Id == selectedStoreId))
+                {
+                    _selectedStatus = "all";
+                    FilterReports();
+                }
+            }
+        }
+    }
+
+    private void OnClientFilterChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int clientId))
+        {
+            selectedClientId = clientId;
+            FilterReports();
+            // Check if status is "unfinished", no reports are shown, and a client is selected
+            if (selectedStatus == "unfinished" && filteredReports.Count == 0 && selectedClientId != -1)
+            {
+                // Check if there are any reports for this client (including resolved ones)
+                if (reports.Any(r => r.Order?.Client?.Id == selectedClientId))
+                {
+                    _selectedStatus = "all";
+                    FilterReports();
+                }
+            }
+        }
+    }
+
+    private void OnPriorityFilterChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        if (string.IsNullOrEmpty(value))
+        {
+            selectedPriority = null;
+        }
+        else if (Enum.TryParse<PriorityLevel>(value, out var priority))
+        {
+            selectedPriority = priority;
+        }
+        FilterReports();
+    }
+
+    // Reset all filters
+    private void ResetFilters()
+    {
+        selectedStoreId = -1;
+        selectedClientId = -1;
+        selectedPriority = null;
+        selectedStatus = "unfinished";
+        FilterReports();
+    }
+    private async Task<bool> CanShowUpdateButtonAsync(Report report)
+    {
+        var dbReport = allReports.FirstOrDefault(r => r.Id == report.Id);
+        return dbReport != null && dbReport.Status != ReportStatus.Resolved;
+    }
+    private List<string> updateErrors = new List<string>();
+
+    private async Task UpdateReport(Report report)
+    {
+        updateErrors.Clear();
+        if (await ReportService.Update(report))
+        {
+            reports = await ReportService.Read();
+            allReports = await ReportService.Read();
+            isShowPageMessage = true;
+            pageMessage = "Report was Updated as You Wished!";
+            FilterReports();
+        }
+        else
+        {
+            updateErrors.Add("Failed to update the report. Please try again later.");
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+    private void ConfirmDeleteReport(Report report)
+    {
+        reportToDelete = report;
+        pageMessage = "Are you sure you want to delete this report?";
+        isShowPageMessage = true;
+    }
+
+    private async Task DeleteReport()
+    {
+        if (reportToDelete != null)
+        {
+            if (await ReportService.Delete(reportToDelete.Id))
+            {
+                //Delete the picture
+                if (!string.IsNullOrEmpty(reportToDelete.Picture))
+                    await FileService.DeleteFileAsync(reportToDelete.Picture, "Reports");
+                reports = await ReportService.Read();
+                pageMessage = "Report was deleted successfully!";
+                FilterReports();
+            }
+            else
+            {
+                updateErrors.Add("Failed to delete the report. Please try again later.");
+                ClearMessage();
+            }
+            reportToDelete = null;
+        }
+        isShowPageMessage = true; // Keep dialog open to show success/failure message
+    }
+}

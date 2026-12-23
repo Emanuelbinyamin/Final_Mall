@@ -1,0 +1,137 @@
+﻿@page "/report/o_per_m"
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject OrderService OrderService
+@rendermode InteractiveServer
+@inject IJSRuntime JSRuntime
+<link href="otherpages/graths/graths.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+
+<div class="report-container">
+    <div class="report-header">
+        <h1>Monthly Order Report</h1>
+        <h2>@(selectedYear == -1 ? "Across All Years" : $"For {selectedYear}")</h2>
+        <p>Generated on @reportDate</p>
+    </div>
+    <div class="year-selection">
+        <label for="yearSelect">Select Year: </label>
+        <select id="yearSelect" @onchange="OnYearChanged">
+            <option value="-1" selected="@(selectedYear == -1)">All Years</option>
+            @if (orders != null && orders.Count >0)
+            {
+                @for (int year = DateTime.Now.Year; year >= orders.Min(o => o.Date.Year); year--)
+                {
+                    <option value="@year" selected="@(selectedYear == year)">@year</option>
+                }
+            }
+        </select>
+        <button class="print-button" @onclick="PrintReport">Print Report</button>
+    </div>
+    @if (orders != null && orders4Month != null)
+    {
+        <p class="page-message">@pageMessage</p>
+        <table class="store-table">
+            <thead>
+                <tr>
+                    @foreach (Column curColumn in Enum.GetValues(typeof(Column)))
+                    {
+                        <th @onclick="() => Sort(curColumn)">@(GetColumnName(curColumn))</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (KeyValuePair<string, int> order in orders4Month)
+                {
+                    <tr>
+                        <td>@order.Key</td>
+                        <td>@order.Value</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private enum Column { Month, Count }
+    private Dictionary<string, int>? orders4Month;
+    private Column currentSortColumn = Column.Month;
+    private bool isAscending = true;
+    private string pageMessage = "";
+    private int selectedYear = -1;
+    private List<Order>? orders;
+    private string reportDate;
+
+    protected async Task SetDefaults()
+    {
+        orders = await OrderService.Read();
+        pageMessage = "";
+        if (orders != null)
+        {
+            await UpdateOrdersForMonth();
+            reportDate = DateTime.Now.ToString("MMMM dd, yyyy");
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SetDefaults();
+    }
+
+    private async Task OnYearChanged(ChangeEventArgs e)
+    {
+        selectedYear = int.Parse(e.Value.ToString());
+        await UpdateOrdersForMonth();
+    }
+
+    private async Task UpdateOrdersForMonth()
+    {
+        orders4Month = OrderService.ToDictionary(orders, selectedYear);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async void Sort(Column curColumn)
+    {
+        if (currentSortColumn == curColumn)
+        {
+            isAscending = !isAscending;
+        }
+        else
+        {
+            currentSortColumn = curColumn;
+            isAscending = true;
+        }
+
+        switch (currentSortColumn)
+        {
+            case Column.Month:
+                orders4Month = isAscending ?
+                    orders4Month.OrderBy(x => OrderService.GetMonthNumber(x.Key))
+                        .ToDictionary(x => x.Key, x => x.Value) :
+                    orders4Month.OrderByDescending(x => OrderService.GetMonthNumber(x.Key))
+                        .ToDictionary(x => x.Key, x => x.Value);
+                break;
+            case Column.Count:
+                orders4Month = isAscending ?
+                    orders4Month.OrderBy(x => x.Value)
+                        .ToDictionary(x => x.Key, x => x.Value) :
+                    orders4Month.OrderByDescending(x => x.Value)
+                        .ToDictionary(x => x.Key, x => x.Value);
+                break;
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private string GetColumnName(Column column)
+    {
+        return column switch
+        {
+            Column.Month => "Month",
+            Column.Count => "Number of Orders",
+            _ => column.ToString()
+        };
+    }
+    private async Task PrintReport()
+    {
+        await JSRuntime.InvokeVoidAsync("window.print");
+    }
+}

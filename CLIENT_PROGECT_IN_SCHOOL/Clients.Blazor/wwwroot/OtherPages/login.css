@@ -1,0 +1,351 @@
+﻿/* Import Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;700&display=swap');
+
+a {
+    text-decoration: none;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    text-decoration: none;
+}
+
+.validation-errors {
+    margin: 10px 0;
+    padding: 10px;
+    background-color: #ffe6e6;
+    border-radius: 5px;
+}
+
+.validation-message {
+    color: #cc0000;
+    font-size: 0.9em;
+}
+
+/*########################################################################*/
+/*########################################################################*/
+/* Start Register Content: */
+
+.royal-register {
+    background-image: url('images/Headers/header7.jpg');
+    background-size: cover;
+    background-position: center top;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    background-position: center calc(50% - 4vh);
+}
+
+    .royal-register::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.6);
+        z-index: 1;
+    }
+
+#register h2, #register form, #register label, #register input {
+    position: relative;
+    z-index: 2;
+}
+
+/* Overall container for the entire register/login section */
+.royal-register {
+    width: 40%;
+    color: #ffffff;
+    border: 2px solid #bfa16a; 
+    border-radius: 10px;
+    max-width: 750px;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    font-family: "Poppins", sans-serif;
+    box-shadow: 0 0 20px #555;
+    position: relative;
+}
+
+
+/* Keyframes for a pulsing glow effect */
+@keyframes glowTitle {
+    0% {
+        box-shadow: 0 0 10px #bfa16a;
+        color: #bfa16a;
+    }
+
+    50% {
+        box-shadow: 0 0 50px #555;
+        color: #9dccae;
+    }
+
+    100% {
+        box-shadow: 0 0 10px #ac8e58;
+        color: #ac8e58;
+    }
+}
+
+/* Title (Login/Register) */
+.royal-section-title {
+    display: block; /* block so margin: 0 auto works */
+    margin: 0 auto 1.5rem; /* center horizontally + bottom margin */
+    text-align: center;
+    font-size: 2rem;
+    color: #bfa16a; 
+    letter-spacing: 3px;
+    padding: 0.4rem 1rem;
+    margin-top: 2%;
+}
+
+    .royal-section-title button {
+        background-color: transparent;
+        border-radius: 5px;
+        padding: 0.6rem 1.5rem;
+        animation: glowTitle 3s forwards infinite;
+    }
+.royal-grid input[type="number"] {
+    width: auto; 
+    max-width: 110px; 
+    height: auto;
+    max-height: 50px; 
+    text-align: left; 
+}
+
+.royal-divider {
+    border: 0;
+    border-top: 1px solid #444;
+}
+
+/* Switch between Login / Register text link */
+.royal-switch-mode {
+    font-size: 0.95rem;
+    margin-bottom: 1rem;
+    color: #ccc;
+}
+
+    .royal-switch-mode span {
+        color: #bfa16a;
+        cursor: pointer;
+        text-decoration: underline;
+    }
+
+        .royal-switch-mode span:hover {
+            opacity: 0.8;
+        }
+
+/* Form group wrapper (single label+input) */
+.royal-form-group {
+    margin-bottom: 1.2rem;
+}
+
+.royal-label {
+    display: inline-block;
+    font-size: 0.9rem;
+    margin-bottom: 0.4rem;
+    color: #bfa16a;
+}
+
+/* Inputs (text, email, password) */
+.royal-input,
+.royal-select {
+    display: block;
+    width: 100%;
+    font-size: 1rem;
+    color: #eee;
+    background-color: #333;
+    border: 1px solid #444;
+    border-radius: 4px;
+    padding: 0.7rem 0.8rem;
+    transition: border-color 0.3s ease;
+}
+
+    .royal-input:focus,
+    .royal-select:focus {
+        border-color: #bfa16a;
+        outline: none;
+    }
+
+    .royal-input:disabled {
+        cursor: no-drop !important;
+        background-color: #f8f8f8;
+        border-color: #ddd !important;
+        color: black;
+    }
+
+/* For the Manager/Client sign-up forms that have many fields */
+.royal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+    margin-top: 8%;
+}
+
+/* On bigger screens, 2 columns so it doesn't get too tall */
+@media (min-width: 768px) {
+    .royal-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+        /* Force wide elements to span both columns */
+        .royal-grid hr,
+        .royal-grid button,
+        .royal-grid .royal-switch-mode {
+            grid-column: 1 / -1;
+        }
+}
+
+/* A separate wrapper for select elements if needed */
+.royal-select-wrapper {
+    display: flex;
+    flex-direction: column;
+}
+
+/* For password show/hide wrapper */
+.royal-password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+    .royal-password-wrapper .royal-input {
+        flex: 1;
+        padding-right: 3rem; /* space for the toggle button */
+    }
+
+.royal-toggle-password {
+    position: absolute;
+    right: 10px; 
+    background: none;
+    border: none;
+    color: #bfa16a;
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 5px;
+    z-index: 3; /* Ensure it's above input */
+}
+/* Buttons: confirm, sign up, etc. */
+.royal-btn,
+.royal-confirm-button,
+.royal-cancel-button {
+    display: inline-block;
+    background: #bfa16a;
+    color: #1c1c1c;
+    border: none;
+    border-radius: 4px;
+    padding: 0.7rem 1.2rem;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background-color 0.3s ease, color 0.3s ease;
+    margin-top: 0.5rem;
+    text-align: center;
+}
+
+    .royal-btn:hover,
+    .royal-confirm-button:hover,
+    .royal-cancel-button:hover {
+        background-color: #d6bc82; 
+    }
+
+
+/* Validation messages, loading text, etc. */
+.royal-validation-list {
+    margin: 0.5rem 0;
+    list-style: none;
+    color: #dd9898;
+    font-size: 0.9rem;
+}
+
+.royal-validation-message {
+    margin-bottom: 0.2rem;
+}
+
+.royal-loading-text {
+    text-align: center;
+    font-size: 1.1rem;
+    color: #bbb;
+}
+
+/* Confirmation dialog/backdrop styling */
+.royal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
+
+.royal-confirmation-dialog {
+    background: #2b2b2b;
+    border: 2px solid #bfa16a;
+    border-radius: 8px;
+    padding: 2rem;
+    max-width: 500px;
+    width: 90%;
+    text-align: center;
+    color: #fff;
+}
+
+.royal-confirmation-text {
+    font-size: 1.4rem;
+    margin-bottom: 1.5rem;
+}
+
+.royal-button-group {
+    margin-top: 1rem;
+}
+
+.royal-confirm-button {
+    background-color: #bfa16a;
+    color: #1c1c1c;
+    font-weight: 600;
+    margin: 0 auto;
+    display: block;
+}
+/* ---------- Manager Sign-up: single-column layout ---------- */
+.manager-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+}
+
+/* ---------- Client Sign-up: Two-row layout ---------- */
+.client-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.client-row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+    .client-row > * {
+        flex: 1;
+    }
+
+/* ---------- Responsive adjustments ---------- */
+/* Adjust the overall container on mobile */
+@media (max-width: 768px) {
+    .royal-register {
+        width: 90%;
+        margin: 1rem auto;
+        padding: 1rem;
+    }
+
+    /* For client rows, stack fields vertically */
+    .client-row {
+        flex-direction: column;
+    }
+}
+
+/* End Register: */
+/*########################################################################*/
+/*########################################################################*/

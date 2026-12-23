@@ -1,0 +1,2543 @@
+﻿@********************* -> Creator:  Emanuel binyamin ! <- ******************** *@
+@page "/order"
+@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@using System.ComponentModel.DataAnnotations;
+
+@inject UserStateService UserStateService
+@inject SessionStorageService SessionStorageService
+@inject NavigationManager Navigation
+
+@inject ClientService ClientService
+@inject CategoryService CategoryService
+@inject StoreService StoreService
+@inject OrderService OrderService
+@inject FileService FileService
+@inject MallService MallService
+@inject ReportService ReportService
+
+<!--This adds a unique query string each time, forcing the browser to reload the CSS.-->
+<link href="otherpages/mallMap.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<link href="otherpages/clientview/order.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<link href="mainpagecss/filter.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<link href="otherpages/ClientView/mainC.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+
+<title>Rent</title>
+
+@********************* -> Start of the code's body <- ******************** *@
+
+<!-- Start Page-Message  -->
+@if (isShowPageMessage)
+{
+    <div class="backdrop">
+        <div class="confirmation-dialog">
+            <h1 class="confirmation-text">@pageMessage</h1>
+            <div class="button-group">
+                <button class="confirm-button" @onclick="ClearMessage">Close</button>
+            </div>
+        </div>
+    </div>
+}
+<!-- End Page-Message  -->
+@if (isLoading)
+{
+    <div class="royal-loading">
+        <div class="message">
+            Please wait while we prepare your experience...
+        </div>
+    </div>
+}
+else if (curClient != null)
+{
+    <nav class="navbar">
+        <!-- Logo on the left -->
+        <div class="navbar-logo">
+            <NavLink href="/" class="nav-link" Match="NavLinkMatch.All">
+                <img src="images/logos/logo3.png" alt="RentBox Logo" class="logo-image" />
+                <span class="logo-text">@welcomeMessage</span>
+            </NavLink>
+        </div>
+        <ul class="navbar-links">
+
+            <li>
+                <button class="nav-link @(activeSection == "Mall" ? "active" : "")" @onclick="() => SetCurStage(OrderStage.Stores)">Mall</button>
+            </li>
+            @if (curOrderStage == OrderStage.Note)
+            {
+                <li>
+                    <button class="nav-link  @(activeSection == "Note" ? "active" : "")" @onclick="() => SetCurStage(OrderStage.Note)">Note</button>
+                </li>
+            }
+            <li style="position: relative;">
+                <button class="nav-link order-btn @(activeSection == "Have" ? "active" : "") @(isOrderSaved ? "saving" : "")"
+                        @onclick="() => SetCurStage(OrderStage.OrdersList)"
+                        title="View Your Cart">
+                    <img src="images/icons/shopping-bag.png"
+                         class="nav-cart-icon"
+                         alt="Shopping Cart" />
+                    @if (!string.IsNullOrEmpty(GetCartBadgeText()) && GetCartBadgeText() != "0/0")
+                    {
+                        <span class="cart-badge">@GetCartBadgeText()</span>
+                    }
+                    @if (isOrderSaved)
+                    {
+                        <div class="animation">
+                            <div class="truck">
+                                <div class="body">
+                                    <div class="cargo-door"></div>
+                                </div>
+                                <div class="wheels">
+                                    <div class="wheel"></div>
+                                    <div class="wheel"></div>
+                                </div>
+                            </div>
+                            <div class="package"></div>
+                            <div class="road"></div>
+                            <div class="order-text">Order Saved!</div>
+                        </div>
+                    }
+                </button>
+            </li>
+            <li>
+                <button class="nav-link @(activeSection == "Reports" ? "active" : "")" @onclick="() => SetCurStage(OrderStage.OrderReports)">
+                    Reports
+                    @if (!string.IsNullOrEmpty(GetReportsBadgeText()) && GetReportsBadgeText() != "0/0")
+                    {
+                        <span class="cart-badge">@GetReportsBadgeText()</span>
+                    }
+                </button>
+            </li>
+            @if (UserStateService.IsLoggedIn)
+            {
+                <li>
+                    <button href="#" class="nav-link" @onclick="Logout">Logout</button>
+                </li>
+            }
+        </ul>
+        <button class="profile-button" @onclick="GoToLogin">
+            <img src="images/icons/profile.png" class="logo-image" />
+        </button>
+
+    </nav>
+    <div>
+        @if (curOrderStage == OrderStage.OrdersList)
+        {
+            @if (orders != null)
+            {
+                List<Order> clientOrders = orders.Where(o => o.Client?.Email == Email).ToList();
+                @if (clientOrders.Count > 0)
+                {
+                    <div class="content">
+                        <ul class="order-card-list">
+                            @foreach (var (curOrder, index) in clientOrders.Select((o, i) => (o, i)))
+                            {
+                                <li class="order-card">
+                                    @if (!showConfirmDelete || orderToDelete.Id != curOrder.Id)
+                                    {
+                                        <div class="order-content">
+                                            <div class="order-details-container">
+                                                <h3 class="order-title">Order #@((index + 1))</h3>
+                                                <div class="order-section">
+                                                    <p><b>Order Date:</b> @curOrder.Date.ToString("dd/MM/yyyy")</p>
+                                                    <p><b>Order Price:</b> @curOrder.Price.ToString("C")</p>
+                                                    <p><b>Client:</b> You - @curOrder.Client.Name</p>
+                                                    @if (curOrder.Confirmed == null || curOrder.Confirmed == false)
+                                                    {
+                                                        <p><b>Note:</b> @(string.IsNullOrEmpty(curOrder.Note) ? "—" : curOrder.Note)</p>
+                                                    }
+                                                </div>
+                                            </div>
+                                            <div class="rental-details-container">
+                                                <h3 class="order-title">Rental Details</h3>
+                                                <div class="rent-section">
+                                                    <p><b>Store:</b> @curOrder.Store.Description (Floor @curOrder.Store.FloorNumber) <button class="view-store-button" @onclick="() => ViewStoreInMall(curOrder.Store)">View in Mall</button></p>
+                                                    <p class="categories"><b>Categories:</b> @curOrder.Store.Category1?.Name@(!string.IsNullOrEmpty(curOrder.Store.Category2?.Name) ? ", " + curOrder.Store.Category2.Name : "")@(!string.IsNullOrEmpty(curOrder.Store.Category3?.Name) ? ", " + curOrder.Store.Category3.Name : "")</p>                                                    <p><b>Size:</b> @curOrder.Store.SquareMeter m²</p>
+                                                    <p><b>Rental Period:</b> @curOrder.RentalStartDate.ToString("dd/MM/yyyy") → @curOrder.RentalEndDate.ToString("dd/MM/yyyy")</p>
+                                                    <p>
+                                                        <b>Status:</b>
+                                                        @if (curOrder.Confirmed == null)
+                                                        {
+                                                            <span class="status-pending">Pending</span>
+                                                        }
+                                                        else if (curOrder.Confirmed == true)
+                                                        {
+                                                            @if (curOrder.RentalStartDate <= DateTime.Today && curOrder.RentalEndDate >= DateTime.Today)
+                                                            {
+                                                                <span class="status-confirmed">Confirmed - Active</span>
+                                                            }
+                                                            else if (curOrder.RentalEndDate < DateTime.Today)
+                                                            {
+                                                                <span class="status-past">Confirmed - Past</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="status-future">Confirmed - Future</span>
+                                                            }
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="status-rejected">Rejected</span>
+                                                        }
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div class="timer-container">
+                                                @if (curOrder.Confirmed == false)
+                                                {
+                                                    <h3 class="order-title">Rejected</h3>
+                                                }
+                                                else
+                                                {
+                                                    <h3 class="order-title">Rental Timer</h3>
+                                                    <div class="timer-section">
+                                                        @{
+                                                            var today = DateTime.Today;
+                                                            var isActive = curOrder.RentalStartDate <= today && curOrder.RentalEndDate >= today;
+                                                            var isFuture = curOrder.RentalStartDate > today;
+                                                            var isPast = curOrder.RentalEndDate < today;
+
+                                                            if (curOrder.Confirmed == null)
+                                                            {
+                                                                var daysUntilStart = (curOrder.RentalStartDate - today).Days;
+                                                                var rentalDays = (curOrder.RentalEndDate - curOrder.RentalStartDate).Days;
+                                                                if (daysUntilStart < 0)
+                                                                {
+                                                                    <p class="pending-message">
+                                                                        <b>Delayed: Awaiting manager confirmation</b><br />
+                                                                        <span>Was due to start @Math.Abs(daysUntilStart) day@(Math.Abs(daysUntilStart) != 1 ? "s" : "") ago</span>, for @rentalDays day@(rentalDays != 1 ? "s" : "")
+                                                                    </p>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <p class="pending-message">
+                                                                        <b>If confirmed, will start in</b><br />
+                                                                        <span>@daysUntilStart day@(daysUntilStart != 1 ? "s" : "")</span>, for @rentalDays day@(rentalDays != 1 ? "s" : "")
+                                                                    </p>
+                                                                }
+                                                            }
+                                                            else if (isActive)
+                                                            {
+                                                                var daysRemaining = (curOrder.RentalEndDate - today).Days;
+                                                                <p class="active"><b>Remaining:</b> <span>@daysRemaining day@(daysRemaining != 1 ? "s" : "")</span></p>
+                                                            }
+                                                            else if (isFuture)
+                                                            {
+                                                                var daysUntilStart = (curOrder.RentalStartDate - today).Days;
+                                                                var rentalDays = (curOrder.RentalEndDate - curOrder.RentalStartDate).Days;
+                                                                <p class="future"><b>Starts in:</b> <span>@daysUntilStart day@(daysUntilStart != 1 ? "s" : "") for @rentalDays day@(rentalDays != 1 ? "s" : "")</span></p>
+                                                            }
+                                                            else if (isPast)
+                                                            {
+                                                                var daysSinceEnd = (today - curOrder.RentalEndDate).Days;
+                                                                <p class="past"><b>Ended:</b> <span>@daysSinceEnd day@(daysSinceEnd != 1 ? "s" : "") ago</span></p>
+                                                            }
+                                                        }
+                                                    </div>
+                                                    <!-- Action buttons remain unchanged -->
+                                                    <div class="action-buttons">
+                                                        @if (curOrder.Confirmed == null && curOrder.RentalEndDate >= DateTime.Today)
+                                                        {
+                                                            <button class="edit-button" @onclick="() => EditOrder(curOrder)">
+                                                                <i class="fas fa-pencil-alt"></i> Edit
+                                                            </button>
+                                                            <button class="delete-button" @onclick="() => ConfirmDelete(curOrder)">
+                                                                <i class="fas fa-trash"></i> Delete
+                                                            </button>
+                                                            <button class="policy-button" @onclick="() => ShowPolicy()">
+                                                                <i class="fas fa-exclamation-circle"></i>
+                                                            </button>
+                                                        }
+                                                        @if (curOrder.RentalStartDate <= DateTime.Today && curOrder.RentalEndDate >= DateTime.Today)
+                                                        {
+                                                            <button class="report-button" href="/order/#Your_Reports" @onclick="() => StartReport(curOrder)">Report</button>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (orderToDelete.Id == curOrder.Id)
+                                    {
+                                        <div class="confirm-section">
+                                            <p class="confirm-message">@confirmDeleteMessage</p>
+                                            @if (feeAmount > 0)
+                                            {
+                                                <p class="fee-message">A cancellation fee of <span class="fee-amount">@feeAmount.ToString("C")</span> will be charged.</p>
+                                            }
+                                            <hr class="confirm-hr" />
+                                            <div class="confirm-icons">
+                                                <button @onclick="Cancel_OrReset_Delete" class="icon-button no-button"><i class="fas fa-times"></i></button>
+                                                <button @onclick="Delete" class="icon-button yes-button"><i class="fas fa-check"></i></button>
+                                            </div>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        <button class="next_backB prev" type="button" @onclick="() => SetCurStage(OrderStage.Stores)">⏪ Prev</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="no-orders-container">
+                        <div class="no-orders-message">
+                            <img src="images/icons/shopping-cart_empty.png" alt="No orders" class="empty-cart-icon" />
+                            <h3>No Orders Found</h3>
+                            <p>You haven't placed any orders yet.</p>
+                            <button class="cta-button" @onclick="() => SetCurStage(OrderStage.Stores)">
+                                Start Shopping
+                            </button>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="royal-loading">
+                    <div class="message">
+                        Please wait while we prepare your experience...
+                    </div>
+                </div>
+            }
+        }
+        @if (curOrderStage == OrderStage.OrderReports)
+        {
+            <div id="Your_Reports" class="reports-container">
+
+                <!-- Report Form -->
+                @if (orderToReport != null)
+                {
+
+                    <EditForm Model="newReport" OnValidSubmit="SubmitReport">
+                        <DataAnnotationsValidator />
+                        <div class="report-form">
+                            <h3>Submit a Report for Order #@orderIndex</h3>
+                            <div class="form-group">
+                                <label>Category</label>
+                                <InputSelect @bind-Value="newReport.Category" class="input-field">
+                                    <option value="">Select a category</option>
+                                    @foreach (ReportCategory cat in Enum.GetValues(typeof(ReportCategory)))
+                                    {
+                                        <option value="@cat">@cat</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => newReport.Category)" />
+                            </div>
+
+                            <div class="form-group">
+                                <label>Description</label>
+                                <InputTextArea @bind-Value="newReport.Description" class="input-field" placeholder="Describe the issue..." />
+                                @if (!string.IsNullOrEmpty(descriptionError))
+                                {
+                                    <div class="validation-message">@descriptionError</div>
+                                }
+                                <ValidationMessage For="@(() => newReport.Description)" />
+
+                            </div>
+                            <div class="form-group">
+                                <label>Priority</label>
+                                <InputSelect @bind-Value="newReport.Priority" class="input-field">
+                                    <option value="">Select priority</option>
+                                    @foreach (PriorityLevel pri in Enum.GetValues(typeof(PriorityLevel)))
+                                    {
+                                        <option value="@pri">@pri</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="@(() => newReport.Priority)" />
+                            </div>
+                            <div class="form-group">
+                                <label>Picture</label>
+                                <InputFile OnChange="HandleSelectedFile" accept="image/*" />
+                                @if (!string.IsNullOrEmpty(newReport.Picture))
+                                {
+                                    <img src="@($"{FileService.Folder4Display}/Reports/{newReport.Picture}")" alt="Report Image" class="report-preview" />
+                                }
+                                <ValidationMessage For="@(() => newReport.Picture)" />
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="submit-button">Submit Report</button>
+                                <button type="button" class="cancel-button" @onclick="CancelReport">Cancel</button>
+                            </div>
+                        </div>
+                    </EditForm>
+                    @if (reports == null)
+                    {
+                        <button class="back-button" @onclick="() => SetCurStage(OrderStage.OrdersList)">Back to Orders</button>
+                    }
+                }
+                <!-- Reports List -->
+                @if (reports != null)
+                {
+                    @if (clientReports.Any())
+                    {
+                        <h1 class="past-reports-title">Past Submitted Reports</h1>
+                        var orderNumbers = GetOrderNumbers();
+                        var count = 0;
+                        <ul class="reports-list">
+                            @foreach (var report in clientReports.OrderBy(r => r.DateReport)) // Order reports by date
+                            {
+                                count++;
+                                var orderNumber = orderNumbers.ContainsKey(report.Order.Id) ? orderNumbers[report.Order.Id] : 0;
+                                <li class="report-item status-@report.Status.ToString().ToLower()">
+                                    <div class="report-content">
+                                        <div class="report-details">
+                                            <p><b>Report #@count of Order #@orderNumber</b></p>
+                                            <p class="report-category category-@report.Category.ToString().ToLower()"><b>Category:</b> @report.Category</p>
+                                            <p class="report-description"><b>Description:</b><br />@report.Description</p>
+                                            <p><b>Date:</b> @report.DateReport.ToString("dd/MM/yyyy")</p>
+                                            <p><b>Status:</b> <span class="report-status">@report.Status</span></p>
+                                            <p><b>Priority:</b> <span class="badge priority-@report.Priority.ToString().ToLower()">@report.Priority</span></p>
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(report.Picture))
+                                        {
+                                            <div class="report-image-container">
+                                                <img src="@($"{FileService.Folder4Display}/Reports/{report.Picture}")" alt="Report Image" class="report-image" />
+                                            </div>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(report.ResolutionNote))
+                                    {
+                                        <div class="manager-response-container">
+                                            <div class="manager-response">
+                                                <p><b>Manager's Response:</b> @((MarkupString)report.ResolutionNote.Replace("\n", "<br />"))</p>
+                                            </div>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        <button class="back-button" @onclick="() => SetCurStage(OrderStage.OrdersList)">Back to Orders</button>
+
+                    }
+                    else if (orderToReport == null)
+                    {
+                        <div class="no-orders-container">
+                            <div class="no-orders-message">
+                                <img src="images/icons/no-reports.png" alt="No orders" class="empty-cart-icon" />
+                                <h3>No Reports Found</h3>
+                                <p>You haven't placed any reports yet.</p>
+                                <button class="cta-button" @onclick="() => SetCurStage(OrderStage.OrdersList)">
+                                    Back to Orders
+                                </button>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="royal-loading">
+                        <div class="message">
+                            Please wait while we prepare your experience...
+                        </div>
+                    </div>
+                }
+
+            </div>
+        }
+        <!-- Start Rents  -->
+        <EditForm Model="editOrder" OnValidSubmit="SaveOrEditOrder">
+            <DataAnnotationsValidator />
+            @if (curOrderStage == OrderStage.Stores)
+            {
+                @if (isFilterVisible)
+                {
+                    <div class="filter-section">
+                        <div class="filter-row">
+                            <label>Price:</label>
+                            <div>
+                                <span>Min</span>
+                                <input type="number" step="1" @bind="filterPriceMin" @oninput="OnFilterByPriceMinChanged" /><br />
+                                <span>Max</span>
+                                <input type="number" step="1" @bind="filterPriceMax" @oninput="OnFilterByPriceMaxChanged" />
+                            </div>
+                        </div>
+
+                        <hr />
+
+                        <!-- Category Filter -->
+                        <!-- Updated Category Filter section -->
+                        <div class="filter-row">
+                            <label>Categories:</label>
+                            <div class="multi-category-filter">
+                                <div class="category-tags">
+                                    @foreach (var catId in SelectedCategoryIds)
+                                    {
+                                        var category = categories.FirstOrDefault(c => c.Id == catId);
+                                        if (category != null)
+                                        {
+                                            <div class="category-tag">
+                                                @category.Name
+                                                <span class="remove-tag" @onclick="() => RemoveCategoryFilter(catId)">×</span>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                                <InputSelect @bind-Value="FilteredCategoryId"
+                                             @oninput="AddCategoryFilter"
+                                             class="filter-input"
+                                             disabled="@(SelectedCategoryIds.Count >= 3)">
+                                    <option value="-1">@GetCategoryPrompt()</option>
+                                    @if (categories != null)
+                                    {
+                                        @foreach (var category in categories.Where(c => !SelectedCategoryIds.Contains(c.Id)))
+                                        {
+                                            <option value="@category.Id">@category.Name</option>
+                                        }
+                                    }
+                                </InputSelect>
+                            </div>
+                        </div>
+                        <hr />
+
+                        <!-- Square Meter Filter -->
+                        <div class="filter-row" title="Square Meter">
+                            <select @bind="selectedSquareMeterFilter" @oninput="OnFilterBySquareMeterChanged" class="filter-input">
+                                <option value="-1">- Square Meter -</option>
+                                <option value="10">10 m²</option>
+                                <option value="50">50 m²</option>
+                                <option value="200">200 m²</option>
+                                <option value="300">300 m²</option>
+                            </select>
+                        </div>
+
+                        <hr />
+
+                        <!-- Status Filter -->
+                        <div class="filter-row" title="Status">
+                            <select @bind="selectedStatusFilter" @oninput="OnFilterByStatusChanged" class="filter-input">
+                                <option value="">- Status -</option>
+                                <option value="Available">Available</option>
+                                <option value="Rented">Rented</option>
+                            </select>
+                        </div>
+
+                        <hr />
+
+                        <div class="filter-row centerIT">
+                            <div class="trash_can" @onclick="filter_ToClean"><b>🗑️RESET🗑️</b></div>
+                            @if (filteredStores != null)
+                            {
+                                <div class="client-count"><b>Number of Stores:</b> @filteredStores.Count</div>
+                            }
+                        </div>
+                    </div>
+
+                    <button type="button" class="toggle-button hide-button" @onclick="HideFilter"></button>
+                }
+                else
+                {
+                    <button type="button" class="toggle-button show-button" @onclick="ShowFilter"></button>
+                }
+
+                <!-- Start content & action the Mall.  -->
+                @if (stores != null && Mall != null)
+                {
+                    <div class="floor-container">
+                        @if (currentFloorIndex < 0)
+                        {
+                            @* Define a list of parking area configurations *@
+
+                            var parkingAreas = new[]
+                            {
+            new { Style = "bottom: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "bottom: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "top: 5%; right: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "bottom: 5%; right: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 25%; right: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "bottom: 25%; right: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "top: 5%; left: 40%; width:20%;", Spots = 6,Icon = "images/icons/parkingHere.png", ExtraStyle = "width:17%;" },
+            new { Style = "bottom: 5%; left: 40%; width:20%;", Spots = 6,Icon = "images/icons/parkingHere.png", ExtraStyle = "width:17%;" },
+            new { Style = "top: 25%; left: 25%;  width:50%;", Spots = 15, Icon = "images/icons/parkingHere.png", ExtraStyle = "width:6%;" },
+            new { Style = "bottom: 25%; left: 25%;  width:50%;", Spots = 15, Icon = "images/icons/parkingHere.png", ExtraStyle = "width:6%;" },
+            };
+
+
+                            @* Loop through each parking area configuration *@
+                            @foreach (var area in parkingAreas)
+                            {
+                                <div class="parking-area" style="@area.Style">
+                                    <img src="@area.Icon" class="parking-icon">
+                                    <div class="parking-spots">
+                                        @for (int i = 0; i < area.Spots; i++)
+                                        {
+                                            <div class="parking-space" style="left:@(i * 0.5)%;@(area.ExtraStyle)">
+                                                <img src="images/icons/parking.png" />
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <div class="road"></div>
+                        }
+
+                        @if (currentFloorIndex == 0)
+                        {
+                            @for (int j = 1; j <= 61; j++)
+                            {
+                                Store store = stores.FirstOrDefault(s => s.FloorNumber == currentFloorIndex && s.StoreIn_AFloor_num == j);
+                                if (store != null)
+                                {
+                                    string positionStyle = j switch
+                                    {
+                                        // Regular stores
+                                        1 => "top: 4.6%; left: -2%;transform: rotate(90deg);",
+                                        int n when (n >= 2 && n <= 6) => $"top: 0%; left: {3.3 + 7.3 * (n - 2)}%;",
+                                        int n when (n >= 7 && n <= 11) => $"top: 0%; right: {38.7 - 7.3 * (n - 7)}%;",
+                                        12 => "top: 14%; right: -2%;transform: rotate(90deg);",
+                                        13 => "top: 34%; right: -2%;transform: rotate(90deg);",
+                                        int n when (n >= 14 && n <= 23) => $"top: 50%; right: {0 + 7.3 * (n - 14)}%;",
+                                        int n when (n >= 24 && n <= 33) => $"top: 57.3%; right: {0 + 7.3 * (n - 24)}%;",
+                                        34 => "bottom:0%; right: 0%;",
+                                        int n when (n >= 35 && n <= 41) => $"bottom: 0%; right: {21 + 7.3 * (n - 35)}%;",
+
+                                        // Large stores
+                                        42 => "bottom:0%; left: 0%;",
+                                        43 => "top: 15.00%; right: 10%;",
+
+                                        // Kiosks
+                                        int n when (n >= 44 && n <= 47) => $"top: 22.2%; left: {42 + 8.13 * (n - 44)}%;",
+                                        int n when (n >= 48 && n <= 51) => $"top: 29.7%; left: {42 + 8.13 * (n - 48)}%;",
+                                        int n when (n >= 52 && n <= 55) => $"bottom: 24.5%; left: {42 + 8.13 * (n - 52)}%;",
+                                        int n when (n >= 56 && n <= 59) => $"bottom: 17%; left: {42 + 8.13 * (n - 56)}%;",
+                                        int n when (n >= 60 && n <= 61) => $"bottom:{15 + 20 * (n - 60)}%; left: 14.5%;transform: rotate(90deg);",
+                                        _ => ""
+                                    };
+
+                                    // Render the store based on its type
+                                    if (j <= 41)
+                                    {
+                                        <div title="Regular Store" class="regular-store @GetStoreClasses(store)" style="@positionStyle" @onclick="()=>OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                                    }
+                                    else if (j == 42 || j == 43)
+                                    {
+                                        <div title="Large Store" class="large-store @GetStoreClasses(store)" style="@positionStyle" @onclick="()=>OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                                    }
+                                    else
+                                    {
+                                        <div title="Stand" class="stand @GetStoreClasses(store)" style="@positionStyle" @onclick="()=>OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                                    }
+                                }
+                                <!-- 4 Entrances -->
+                                <div title="Entrance" class="entrance" style="top: 40%; left: -3.7%;transform: rotate(90deg);">E1</div>
+                                <div title="Entrance" class="entrance" style="top: 0%; right: 0%;">E2</div>
+                                <div title="Entrance" class="entrance" style="bottom: 20%; right: -3.7%;transform: rotate(90deg);">E3</div>
+                                <div title="Entrance" class="entrance" style="bottom: 0%; left: 13%;">E4</div>
+                            }
+                            <!-- 4 Entrances -->
+                            <div title="Entrance" class="entrance" style="top: 40%; left: -3.7%;transform: rotate(90deg);">E1</div>
+                            <div title="Entrance" class="entrance" style="top: 0%; right: 0%;">E2</div>
+                            <div title="Entrance" class="entrance" style="bottom: 20%; right: -3.7%;transform: rotate(90deg);">E3</div>
+                            <div title="Entrance" class="entrance" style="bottom: 0%; left: 13%;">E4</div>
+
+                        }
+
+                        @if (currentFloorIndex >= 1 && currentFloorIndex <= Mall.NumberOfFloors - 1)
+                        {
+                            @for (int j = 1; j <= 71; j++)
+                            {
+                                Store store = stores.FirstOrDefault(s => s.FloorNumber == currentFloorIndex && s.StoreIn_AFloor_num == j);
+                                if (store != null)
+                                {
+                                    string positionStyle = j switch
+                                    {
+                                        // Regular Stores
+                                        int n when (n >= 1 && n <= 4) => $"top: 0%; left: {10.6 + 7.3 * (n - 1)}%;",
+                                        int n when (n >= 5 && n <= 10) => $"top: 0%; right: {36.7 - 7.3 * (n - 5)}%;",
+                                        11 => "top: 14%; right: -2%;transform: rotate(90deg);",
+                                        12 => "top: 34%; right: -2%;transform: rotate(90deg);",
+                                        13 => "top: 74%; right: -2%;transform: rotate(90deg);",
+                                        14 => "top: 36%; left: -2%;transform: rotate(90deg);",
+                                        15 => "top: 56%; left: -2%;transform: rotate(90deg);",
+                                        int n when (n >= 16 && n <= 25) => $"top: 50%; right: {7.3 * (n - 16)}%;",
+                                        int n when (n >= 26 && n <= 35) => $"top: 57.3%; right: {7.3 * (n - 26)}%;",
+                                        int n when (n >= 36 && n <= 44) => $"bottom: 0%; right: {21 + 7.3 * (n - 36)}%;",
+                                        45 => "bottom: 0%; right: 0%;",
+                                        // Large Stores
+                                        46 => "bottom: 0%; left: 0%;",
+                                        47 => "top: 15%; right: 10%;",
+                                        48 => "top: 0%; left: 0%;",
+
+                                        // Kiosks
+                                        int n when (n >= 49 && n <= 52) => $"top: 22.2%; left: {42 + 8.13 * (n - 49)}%;",
+                                        int n when (n >= 53 && n <= 56) => $"top: 29.7%; left: {42 + 8.13 * (n - 53)}%;",
+                                        int n when (n >= 57 && n <= 60) => $"bottom: 24.5%; left: {42 + 8.13 * (n - 57)}%;",
+                                        int n when (n >= 61 && n <= 64) => $"bottom: 17%; left: {42 + 8.13 * (n - 61)}%;",
+                                        65 => "bottom: 24.5%; left: 30%;",
+                                        66 => "bottom: 24.5%; left: 21.87%;",
+                                        67 => "bottom: 17%; left: 30%;",
+                                        68 => "bottom: 17%; left: 21.87%;",
+                                        69 => "bottom: 43%; left: 17%;",
+                                        70 => "bottom: 35.5%; left: 8.87%;",
+                                        71 => "bottom: 43%; left: 8.87%;",
+                                        _ => ""
+                                    };
+
+                                    if (j <= 45)
+                                    {
+                                        <div class="regular-store @GetStoreClasses(store)" style="@positionStyle" @onclick="() => OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                                    }
+                                    else if (j <= 48)
+                                    {
+                                        <div class="large-store @GetStoreClasses(store)" style="@positionStyle" @onclick="() => OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="stand @GetStoreClasses(store)" style="@positionStyle" @onclick="() => OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                                    }
+                                }
+                            }
+                        }
+
+                        @if (currentFloorIndex == Mall.NumberOfFloors)
+                        {
+                            @if (Mall.HasGym)
+                            {
+                                Store gym = stores.FirstOrDefault(s => s.FloorNumber == currentFloorIndex && s.StoreIn_AFloor_num == 1);
+                                <div class="gym-container">
+                                    <img class="gym-arm-left" src="images/icons/gymarmleft1.png" />
+                                    <div title="Gym" class="gym @GetStoreClasses(gym)" @onclick="()=>OpenStoreModal(gym)"><img src="images/icons/gymstore.png" /></div>
+                                    <img class="gym-arm-right" src="images/icons/gymarmright1.png" />
+                                </div>
+                            }
+
+                            @* Define a list of parking area configurations *@
+
+                            var parkingAreas = new[]
+                            {
+            new { Style = "bottom: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "bottom: 5%; left: 39%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "bottom: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" }
+            };
+
+
+                            @* Loop through each parking area configuration *@
+                            @foreach (var area in parkingAreas)
+                            {
+                                <div class="parking-area" style="@area.Style">
+                                    <img src="@area.Icon" class="parking-icon">
+                                    <div class="parking-spots">
+                                        @for (int i = 0; i < area.Spots; i++)
+                                        {
+                                            <div class="parking-space" style="left:@(i * 0.5)%;@(area.ExtraStyle)">
+                                                <img src="images/icons/parking.png" />
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <!-- Maintenance Systems -->
+                            <div class="maintenance-unit hvac" style="top: 5%; right: 2%;">
+                                <img src="images/icons/hvac-system.png" class="hvac-icon">
+                                <div class="airflow"></div>
+                            </div>
+
+                            <div class="maintenance-unit hvac" style="bottom: 10%; right: 2%;">
+                                <img src="images/icons/hvac-system.png" class="hvac-icon">
+                                <div class="airflow"></div>
+                            </div>
+
+                            <div class="maintenance-unit electrical" style="bottom: 30%; right: 2%;">
+                                <img src="images/icons/solar-panel.png" class="electrical-icon">
+                            </div>
+
+                            <div class="maintenance-unit electrical" style="top: 5%; right: 10%;">
+                                <img src="images/icons/solar-panel.png" class="electrical-icon">
+                            </div>
+
+                            <div class="maintenance-unit electrical" style="top: 5%; right: 18%;">
+                                <img src="images/icons/satellite-dish.png" class="electrical-icon">
+                            </div>
+
+                            <div class="maintenance-unit electrical" style="bottom: 52%; right: 2%;">
+                                <img src="images/icons/distribution-board.png" class="electrical-icon">
+                            </div>
+                        }
+
+
+
+                        <!--always: ####################################################################################### -->
+                        <!-- 2 Moving Stairs -->
+                        @if (currentFloorIndex >= 0 && currentFloorIndex <= Mall.NumberOfFloors - 1)
+                        {
+                            <div title="Escaltor" class="moving-stairs" style="top: 20%; left: 15%; transform: rotate(180deg);"><img src="images/icons/escalator2.png" /></div>
+                            <div title="Escaltor" class="moving-stairs" style="bottom: 13.5%; right: 10%;"><img src="images/icons/escalator2.png" /></div>
+                            <div class="floor-navigation-container">
+                                @if (ShowUpNavigation())
+                                {
+                                    <button type="button" class="floor-nav-button up" @onclick="() => ChangeFloor(1)">
+                                        +@GetFilteredCountForFloor(currentFloorIndex + 1)
+                                    </button>
+                                }
+
+                                @if (ShowDownNavigation())
+                                {
+                                    <button type="button" class="floor-nav-button down" @onclick="() => ChangeFloor(-1)">
+                                        +@GetFilteredCountForFloor(currentFloorIndex - 1)
+                                    </button>
+                                }
+                            </div>
+                            <div title="Elevator" class="elevator" style="top: 0%; left: 40.5%;transform: rotate(180deg); "><img src="images/icons/elevator.png" /></div>
+                            <div title="Elevator" class="elevator" style="bottom: 0%; right: 7.5%;"><img src="images/icons/elevator.png" /></div>
+
+                            <!-- 2 Restrooms -->
+                            <div title="Restroom" class="restroom" style="top: 0%; left: 45%;transform: rotate(180deg);"><img src="images/icons/toilet.png" /></div>
+                            <div title="Restroom" class="restroom" style="bottom: 0%; right: 12%;"><img src="images/icons/toilet.png" /></div>
+
+                            <!-- 2 Staircases -->
+                            <div title="StairCase" class="staircase" style="top: 0%; left: 49.5%;transform: rotate(180deg);"><img src="images/icons/staircase.png" /></div>
+                            <div title="StairCase" class="staircase" style="bottom: 0%; right: 16.5%;"><img src="images/icons/staircase.png" /></div>
+                        }
+
+                        <!-- ####################################################################################### -->
+                        <!-- ####################################################################################### -->
+                    </div>
+                }
+                else
+                {
+                    <div class="royal-loading">
+                        <div class="message">
+                            Please wait while we prepare your experience...
+                        </div>
+                    </div>
+                }
+
+                @if (currentFloorIndex < 0)
+                {
+                    <span class="floor_store_show_parking">
+                        <button type="button" @onclick="() => ChangeFloor(-1)" disabled="@(editOrder.Id != 0 || currentFloorIndex <= -Mall.NumberOfParkingFloors)" class="nav-arrow">&larr;</button>
+                        @if (Mall.NumberOfFloors == currentFloorIndex)
+                        {
+                            <span>Roof</span>
+                        }
+                        else
+                        {
+                            <span>@(currentFloorIndex < 0 ? "Parking " : "Floor") @currentFloorIndex</span>
+                        }
+                        <button type="button" @onclick="() => ChangeFloor(1)" disabled="@(editOrder.Id != 0 || currentFloorIndex >= Mall.NumberOfFloors)" class="nav-arrow">&rarr;</button>
+                    </span>
+                }
+                <!-- Start content & action the store.  -->
+                @if (showStoreModal && selectedStore != null)
+                {
+                    <div class="store-modal-overlay" @onclick="CloseStoreModal" editing="@(editOrder.Id != 0 ? "true" : null)">
+                        <div class="store-modal-content" @onclick:stopPropagation>
+                            <button type="button" class="modal-close-btn" @onclick="CloseStoreModal">&times;</button>
+                            @if (editOrder.Id != 0)
+                            {
+                                <h2>Editing Order for  @editOrder.Store.Description Store</h2>
+
+                            }
+                            else
+                            {
+                                <h2>
+                                    Select a Store to Rent
+                                    @if (isStoreRentable)
+                                    {
+                                        <span class="rentable-message"> ✅ (You can rent this store)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="not-rentable-message"> ❌ (You cannot rent this store)</span>
+                                    }
+                                </h2>
+                            }
+                            <!-- Display restriction notes at the top -->
+                            @if (moreValidations.Any())
+                            {
+                                <div class="restriction-notes">
+                                    <ul class="validation-message-list">
+                                        @foreach (var validation in moreValidations)
+                                        {
+                                            <li class="validation-note">@validation</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                            <ValidationSummary />
+
+                            <div class="store-details-container">
+                                <!-- Left Column: Store Details -->
+                                <div class="left-column">
+                                    <div class="store-details">
+                                        <p>
+                                            <b>Categories:</b>
+                                            <span>
+                                                @selectedStore.Category1?.Name
+                                                @(!string.IsNullOrEmpty(selectedStore.Category2?.Name) ? ", " + selectedStore.Category2.Name : "")
+                                                @(!string.IsNullOrEmpty(selectedStore.Category3?.Name) ? ", " + selectedStore.Category3.Name : "")
+                                            </span>
+                                        </p>
+                                        <p>
+                                            <b>Size:</b>
+                                            <span>@selectedStore.SquareMeter m²</span>
+                                        </p>
+                                        <p>
+                                            <b>Daily Price:</b>
+                                            <span>@selectedStore.Price.ToString("C")</span>
+                                        </p>
+                                        <div class="total-price">
+                                            <span>Total:</span>
+                                            <span>@CalculateTotalPrice(selectedStore).ToString("C")</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- Right Column: Rental History and Dates -->
+                                <div class="right-column">
+                                    <div class="rental-info">
+                                        <h3>📅 Rental History & Availability</h3>
+
+                                        @if (orders != null)
+                                        {
+                                            var storeRentals = orders
+                                            .Where(os => os.Store.Id == selectedStore.Id && os.Id != editOrder.Id &&
+                                            (os.Confirmed == true || (os.Confirmed == null && os.Client.Id == curClient?.Id)))
+                                            .OrderBy(os => os.RentalStartDate)
+                                            .ToList();
+
+                                            if (storeRentals.Any())
+                                            {
+                                                <ul>
+                                                    @foreach (var rental in storeRentals)
+                                                    {
+                                                        var rentalDays = (rental.RentalEndDate - rental.RentalStartDate).Days;
+                                                        var isCurrentUser = rental.Client.Id == curClient?.Id;
+                                                        var isActive = rental.RentalStartDate <= DateTime.Today && rental.RentalEndDate >= DateTime.Today;
+                                                        <li class="@(isCurrentUser ? "user-rental" : "") @(rental.Confirmed == null ? "pending-rental" : "") @(isActive && rental.Confirmed == true ? "active-rental" : "") @(rental.RentalEndDate < DateTime.Today ? "past-rental" : "")">
+                                                            <span>@(isCurrentUser ? "You" : rental.Client.Name)</span>
+                                                            <span>📆 @rentalDays day@(rentalDays > 1 ? "s" : "")</span>
+                                                            <span>@rental.RentalStartDate.ToString("dd/MM/yyyy") → @rental.RentalEndDate.ToString("dd/MM/yyyy")</span>
+                                                            @if (rental.Confirmed == null && isCurrentUser)
+                                                            {
+                                                                <span class="pending-label">Pending</span>
+                                                            }
+                                                            else if (isActive && rental.Confirmed == true)
+                                                            {
+                                                                <span class="active-label">Active</span>
+                                                            }
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            }
+                                            else
+                                            {
+                                                <p class="text-muted">No previous rentals found.</p>
+                                            }
+                                        }
+                                        @{
+                                            var nextAvailable = GetNextAvailableDate(selectedStore);
+                                            var daysUntilAvailable = (nextAvailable - DateTime.Today).Days;
+                                        }
+                                        <div class="availability-alert @(nextAvailable > DateTime.Today ? "warning" : "success")">
+                                            @if (nextAvailable > DateTime.Today)
+                                            {
+                                                <span>⚠️Next Rent Available from @nextAvailable.ToString("dd/MM/yyyy")</span>
+                                                <span>(@daysUntilAvailable day@(daysUntilAvailable > 1 ? "s" : "") remaining)</span>
+                                            }
+                                            else
+                                            {
+                                                <span>✅ Available now</span>
+                                            }
+                                        </div>
+                                    </div>
+
+
+                                    <!-- Start -->
+                                    <div class="new-order-form">
+                                        <div class="input-container">
+                                            <label>📅 Start Date</label>
+                                            <div class="date-selectors">
+                                                <select @bind="selectedStartMonth" disabled class="input-field">
+                                                    @foreach (var month in months)
+                                                    {
+                                                        <option value="@month">@month</option>
+                                                    }
+                                                </select>
+                                                <select @bind="selectedStartYear" disabled class="input-field">
+                                                    @foreach (var year in years)
+                                                    {
+                                                        <option value="@year">@year</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="input-container">
+                                            <label>📅 End Date</label>
+                                            <div class="date-selectors">
+                                                <select @onchange="OnMonthChanged" class="input-field">
+                                                    @foreach (var month in months)
+                                                    {
+                                                        <option value="@month" selected="@(month == selectedMonth)">@month</option>
+                                                    }
+                                                </select>
+                                                <select @onchange="OnYearChanged" class="input-field">
+                                                    @foreach (var year in years)
+                                                    {
+                                                        <option value="@year" selected="@(year == selectedYear)">@year</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            @if (editOrder.RentalEndDate < originalRentalEndDate)
+                                            {
+                                                var fee = CalculateReductionFee(editOrder, editOrder.RentalEndDate, originalRentalEndDate);
+                                                <p class="fee-message">Reduction fee: @fee.ToString("C")</p>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    <!-- End -->
+
+
+                                </div>
+                            </div>
+
+                            <div class="store-nav-buttons">
+                                <span class="floor_store_show">
+                                    <span class="store-number @(currentFloorIndex == Mall.NumberOfFloors || currentFloorIndex < 0 ? "hidden" : "")">
+                                        Store @selectedStore.StoreIn_AFloor_num
+                                    </span>
+                                    (
+                                    <button type="button" @onclick="() => ChangeFloor(-1)" disabled="@(editOrder.Id != 0 || currentFloorIndex <= -Mall.NumberOfParkingFloors)" class="nav-arrow">&larr;</button>
+                                    @if (Mall.NumberOfFloors == currentFloorIndex)
+                                    {
+                                        <span>Roof</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@(currentFloorIndex < 0 ? "Parking " : "Floor") @currentFloorIndex</span>
+                                    }
+                                    <button type="button" @onclick="() => ChangeFloor(1)" disabled="@(editOrder.Id != 0 || currentFloorIndex >= Mall.NumberOfFloors)" class="nav-arrow">&rarr;</button>
+                                    )
+                                </span>
+                                <div class="store-nav-buttons">
+                                    <button type="button" class="btn btn-secondary" @onclick="ShowPreviousStore" disabled="@(editOrder.Id != 0)">&larr; Previous</button>
+
+
+                                    <button type="button" class="btn btn-success" disabled="@(editOrder.Id == 0 && !isStoreRentable)" @onclick="ProceedToNote">
+                                        Proceed
+                                    </button>
+
+                                    <button type="button" class="btn btn-secondary" @onclick="ShowNextStore" disabled="@(editOrder.Id != 0 || currentFloorIndex == Mall.NumberOfFloors)">Next &rarr;</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- store image container  -->
+                    <div title="@selectedStore.Description Store" class="store-image-container">
+                        <img src="@($"{CurFolder4Display}/{selectedStore.Picture}")" alt="Luxury Store Preview" />
+                    </div>
+                }
+                <!-- End content & action the store.  -->
+            }
+            @if (curOrderStage == OrderStage.Note)
+            {
+                <div class="Note_Cntainer">
+                    @if (editOrder.Store != null)
+                    {
+                        @if (editOrder.Id == 0)
+                        {
+                            <div class="order-summary-container">
+                                <h2>Order Summary</h2>
+                                <div class="summary-section">
+                                    <p><b>Store:</b> @editOrder.Store.Description</p>
+                                    <p><b>Rental Period:</b> @editOrder.RentalStartDate.ToString("dd/MM/yyyy") - @editOrder.RentalEndDate.ToString("dd/MM/yyyy")</p>
+                                    <p><b>Total Price:</b> @CalculateTotalPrice(editOrder.Store).ToString("C")</p>
+                                </div>
+
+                                <div class="note-input-group">
+                                    <p class="info-note">
+                                        Please note that the manager may take some time to respond to your rental request. <br />
+                                        If no response is received within 2 months from the start date of your order,<br />
+                                        the request will be automatically deleted. We appreciate your understanding and patience.
+                                    </p>
+                                    <hr />
+                                    <label for="orderNote">Add a Note (optional):</label>
+                                    <InputText @bind-Value="editOrder.Note" id="orderNote" placeholder="Special instructions..." />
+                                </div>
+                                <div class="action-buttons">
+                                    <button type="submit" class="btn btn-success">Send My Offer</button>
+                                    <button type="button" class="btn btn-secondary" @onclick="() => SetCurStage(OrderStage.Stores)">Go Back to Mall</button>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <!-- Existing Order Editing Summary -->
+
+                            <div class="order-summary-container">
+                                <h2>Editing Order #@GetOrderNumber(editOrder)</h2>
+                                <div class="summary-section">
+                                    <p><b>Store:</b> @editOrder.Store.Description</p>
+                                </div>
+                                <div class="comparison">
+                                    <div class="original">
+                                        <p><b>Rental Period:</b> @originalRentalStartDate.ToString("dd/MM/yyyy") - @originalRentalEndDate.ToString("dd/MM/yyyy")</p>
+                                        <p><b>Total Price:</b> @originalPrice.ToString("C")</p>
+                                        <p><b>Rental Days:</b> @((originalRentalEndDate - originalRentalStartDate).Days) Days</p>
+                                    </div>
+                                    <div class="new">
+                                        <p><b>Rental Period:</b> @editOrder.RentalStartDate.ToString("dd/MM/yyyy") - @editOrder.RentalEndDate.ToString("dd/MM/yyyy")</p>
+                                        <p><b>Total Price:</b> @CalculateTotalPrice(editOrder.Store).ToString("C")</p>
+                                        <p><b>Rental Days:</b> @((editOrder.RentalEndDate - editOrder.RentalStartDate).Days) Days</p>
+                                    </div>
+                                </div>
+                                @if (editOrder.RentalEndDate < originalRentalEndDate)
+                                {
+                                    var fee = CalculateReductionFee(editOrder, editOrder.RentalEndDate, originalRentalEndDate);
+                                    <p class="fee-message">Reduction fee: @fee.ToString("C")</p>
+                                }
+                                <div class="note-input-group">
+                                    <label for="orderNote">Edit Note:</label>
+                                    <InputText @bind-Value="editOrder.Note" id="orderNote" placeholder="Special instructions..." />
+                                </div>
+                                <div class="action-buttons">
+                                    <button type="submit" class="btn btn-success">Save Changes</button>
+                                    <button type="button" class="btn btn-secondary" @onclick="() => SetCurStage(OrderStage.Stores)">Go Back to Mall</button>
+                                </div>
+                            </div>
+
+
+                        }
+                    }
+                    else
+                    {
+                        <!-- Welcome Message -->
+                        <div class="welcome-note-container">
+                            <div class="welcome-note-card">
+                                <div class="welcome-message">
+                                    <i class="fas fa-comment-dots welcome-icon"></i>
+                                    <h2>Welcome to RentBox! 🎉</h2>
+                                    <p class="welcome-text">You can add a note to your order later before finalizing.</p>
+                                </div>
+                                <button type="button" class="proceed-button" @onclick="() => SetCurStage(OrderStage.Stores)">
+                                    Go to Mall
+                                    <i class="fas fa-arrow-right button-icon"></i>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+
+        </EditForm>
+        <!-- End Rents  -->
+        @if (showPolicyModal)
+        {
+            <div class="policy-modal-overlay" @onclick="ClosePolicyModal">
+                <div class="policy-modal-content" @onclick:stopPropagation>
+                    <h2>Update & Delete Policy</h2>
+                    <pre>
+                                        You can update or delete your order only if it is still pending (not confirmed or rejected) 
+                                        and the rental end date has not passed.
+                                        Updates are allowed within 15 days from the order creation date and cannot conflict with subsequent rentals.
+                                        Deleting an order may incur a cancellation fee: 
+                                        1% of the total price if the rental has started (within 10 days),
+                                        or 2% if it hasn’t started yet, provided no unresolved reports are associated with it.
+                                    </pre>
+                    <button class="close-button" @onclick="ClosePolicyModal">Close</button>
+                </div>
+            </div>
+        }
+    </div>
+
+
+}
+else
+{
+    <div class="backdrop">
+        <div class="confirmation-dialog">
+            <h1 class="confirmation-text">You Doesn't Exists</h1>
+            <div class="button-group">
+                <button class="confirm-button" @onclick='()=> Navigation.NavigateTo("/login")'>Log-In</button>
+            </div>
+        </div>
+    </div>
+}
+
+
+<!-- Awesome Fonts for Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+@********************* -> End of the code's body <- ******************** *@
+
+
+@code {
+    private bool isLoading = true;
+
+    private List<Order>? orders;
+    private List<Client>? clients;
+    private Order editOrder = new Order();
+    private List<Store>? stores;
+    private List<Category>? categories;
+
+    private List<string> moreValidations = new List<string>();
+
+    public string Email { get; set; }
+    public Client curClient;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SetDefaults();
+        SetCurStage(OrderStage.Stores);
+
+        // Set defaults for new orders or load existing order dates
+        if (editOrder.Id == 0)
+        {
+            selectedMonth = months[DateTime.Now.Month - 1]; // Current month (1-based to 0-based index)
+            selectedYear = DateTime.Now.Year;
+        }
+        else
+        {
+            selectedMonth = months[editOrder.RentalEndDate.Month - 1];
+            selectedYear = editOrder.RentalEndDate.Year;
+        }
+        if (orders != null && curClient != null)
+        {
+            var overduePending = orders.FirstOrDefault(o => o.Client.Id == curClient.Id && o.Confirmed == null && o.RentalStartDate < DateTime.Today);
+            if (overduePending != null)
+            {
+                isShowPageMessage = true;
+                pageMessage = $"Order #{GetOrderNumber(overduePending)} is pending and overdue since {overduePending.RentalStartDate:dd/MM/yyyy}. Awaiting manager action.";
+            }
+        }
+    }
+
+    protected async Task SetDefaults()
+    {
+        categories = await CategoryService.Read();
+        orders = await OrderService.Read();
+        clients = await ClientService.Read();
+        Malls = await MallService.Read();
+        Mall = Malls.LastOrDefault();
+        stores = await StoreService.Read();
+        reports = await ReportService.Read(); // Fetch reports
+        moreValidations = new List<string>();
+
+        // If curClient is already set (e.g., from a previous state), initialize clientReports here
+        if (curClient != null && reports != null)
+        {
+            clientReports = reports.Where(r => r.Order?.Client?.Id == curClient.Id).ToList() ?? new List<Report>();
+        }
+    }
+    // New method to load Stores and update filteredStores
+    private async Task LoadOrders()
+    {
+        await SetDefaults();
+        // Reset input editOrder
+        ClearForm();
+        FilteredCategoryId = -1;
+
+        Filter();
+
+        // Update selectedStore to the new instance from the reloaded list
+        if (selectedStore != null)
+        {
+            selectedStore = stores.FirstOrDefault(s => s.Id == selectedStore.Id);
+        }
+        OpenStoreModal(selectedStore);
+        await InvokeAsync(StateHasChanged);
+    }
+    private void ClearForm()
+    {
+        editOrder = new Order();
+
+    }
+
+    private bool isShowPageMessage = false;
+    private string pageMessage = "";
+    private void ClearMessage()
+    {
+        isShowPageMessage = false;
+        pageMessage = "";
+    }
+    private async Task ProceedToNote()
+    {
+        if (!ValidateDates())
+        {
+            StateHasChanged();
+            return;
+        }
+
+        if (editOrder.Id == 0)
+        {
+            editOrder.Store = selectedStore;
+            editOrder.Client = curClient;
+            editOrder.Date = DateTime.Now;
+        }
+        // Calculate price based on current dates for both new and existing orders
+        editOrder.Price = CalculateTotalPrice(editOrder.Store);
+
+        CloseStoreModal();
+        await SetCurStage(OrderStage.Note);
+    }
+}
+
+
+@code {
+    private bool isStoreRentable = false;
+    private List<Mall> Malls { get; set; } = new();
+    private Mall Mall { get; set; } = new();
+
+
+    // Add these variables to the code section
+    private bool showStoreModal = false;
+    private Store selectedStore = new Store();
+    private List<Store> currentFloorStores = new(); // all the stores on the floor that is currently being viewed
+    private int currentStoreIndex = -1;
+    private int currentFloorIndex = 0;
+    private void OpenStoreModal(Store store)
+    {
+        if (store == null) return;
+        if (editOrder.Id != 0 && store.Id != editOrder.Store.Id) return;
+
+        selectedStore = store;
+        currentFloorIndex = store.FloorNumber;
+        currentFloorStores = stores?
+            .Where(s => s.FloorNumber == store.FloorNumber)
+            .OrderBy(s => s.StoreIn_AFloor_num)
+            .ToList() ?? new List<Store>();
+        currentStoreIndex = currentFloorStores.FindIndex(s => s.Id == store.Id);
+
+        if (editOrder.Id == 0) // New order
+        {
+            // Set the start date to the first of the next available month
+            editOrder.RentalStartDate = CalculateRentalStartDate(store);
+
+            // Set the default end date to 6 months after the start date, last day of that month
+            var endMonth = editOrder.RentalStartDate.AddMonths(6);
+            editOrder.RentalEndDate = new DateTime(endMonth.Year, endMonth.Month, DateTime.DaysInMonth(endMonth.Year, endMonth.Month));
+
+            editOrder.Store = selectedStore;
+        }
+
+        // Set selected months and years for UI display
+        selectedStartMonth = months[editOrder.RentalStartDate.Month - 1];
+        selectedStartYear = editOrder.RentalStartDate.Year;
+        selectedMonth = months[editOrder.RentalEndDate.Month - 1];
+        selectedYear = editOrder.RentalEndDate.Year;
+
+        // Rentability check remains unchanged
+        if (curClient?.Category != null)
+        {
+            var clientCategoryId = curClient.Category.Id;
+            var storeCategories = new[] { store.Category1?.Id, store.Category2?.Id, store.Category3?.Id };
+            isStoreRentable = storeCategories.Any(c => c == clientCategoryId);
+        }
+        else
+        {
+            isStoreRentable = true;
+        }
+        showStoreModal = true;
+    }
+    private void OpenStoreModal2(Store store)
+    {
+        if (store == null) return;
+        if (editOrder.Id != 0 && store.Id != editOrder.Store.Id) return;
+
+        selectedStore = store;
+        currentFloorIndex = store.FloorNumber;
+        currentFloorStores = stores?
+            .Where(s => s.FloorNumber == store.FloorNumber)
+            .OrderBy(s => s.StoreIn_AFloor_num)
+            .ToList() ?? new List<Store>();
+        currentStoreIndex = currentFloorStores.FindIndex(s => s.Id == store.Id);
+
+        if (editOrder.Id == 0)
+        {
+            editOrder.RentalStartDate = CalculateRentalStartDate(store);
+            selectedMonth = months[DateTime.Now.Month - 1];
+            selectedYear = DateTime.Now.Year;
+            UpdateEndDateFromSelection(); // Set initial end date
+            editOrder.Store = selectedStore;
+        }
+        else
+        {
+            selectedMonth = months[editOrder.RentalEndDate.Month - 1];
+            selectedYear = editOrder.RentalEndDate.Year;
+        }
+
+        // Rentability check remains the same
+        if (curClient?.Category != null)
+        {
+            var clientCategoryId = curClient.Category.Id;
+            var storeCategories = new[] { store.Category1?.Id, store.Category2?.Id, store.Category3?.Id };
+            isStoreRentable = storeCategories.Any(c => c == clientCategoryId);
+        }
+        else
+        {
+            isStoreRentable = true;
+        }
+        showStoreModal = true;
+    }
+
+    private void CloseStoreModal()
+    {
+        showStoreModal = false;
+        selectedStore = null;
+        currentFloorStores.Clear();
+        currentStoreIndex = -1;
+        FilteredCategoryId = -1;
+    }
+    private void ShowPreviousStore()
+    {
+        if (editOrder.Id != 0) return; // Prevent navigation when editing (matches button disabled state)
+        if (currentFloorIndex == Mall.NumberOfFloors)
+        {
+            ChangeFloor(-1); // Move down from roof
+        }
+        else if (currentFloorIndex == -Mall.NumberOfParkingFloors)
+        {
+            ChangeFloor(Mall.NumberOfFloors + Mall.NumberOfParkingFloors); // Wrap to roof from lowest parking
+        }
+        else
+        {
+            if (currentStoreIndex > 0)
+            {
+                currentStoreIndex--;
+            }
+            else
+            {
+                currentStoreIndex = currentFloorStores.Count - 1; // Wrap to last store
+            }
+            selectedStore = currentFloorStores[currentStoreIndex];
+            OpenStoreModal(selectedStore);
+        }
+    }
+    private void ShowNextStore()
+    {
+        if (editOrder.Id != 0) return; // Prevent navigation when editing (matches button disabled state)
+        if (currentFloorIndex == Mall.NumberOfFloors)
+        {
+            ChangeFloor(-currentFloorIndex - Mall.NumberOfParkingFloors); // Wrap to lowest parking from roof
+        }
+        else if (currentFloorIndex == -Mall.NumberOfParkingFloors)
+        {
+            ChangeFloor(1); // Move up from lowest parking
+        }
+        else
+        {
+            if (currentStoreIndex < currentFloorStores.Count - 1)
+            {
+                currentStoreIndex++;
+            }
+            else
+            {
+                currentStoreIndex = 0; // Wrap to first store
+            }
+            selectedStore = currentFloorStores[currentStoreIndex];
+            OpenStoreModal(selectedStore);
+        }
+    }
+    private void ChangeFloor(int direction)
+    {
+        if (editOrder.Id != 0) return; // Prevent floor changes when editing (matches button disabled state)
+        var newFloor = currentFloorIndex + direction;
+        int lowerBound = -Mall.NumberOfParkingFloors;
+        int upperBound = Mall.NumberOfFloors;
+
+        if (newFloor >= lowerBound && newFloor <= upperBound)
+        {
+            currentFloorIndex = newFloor;
+        }
+
+        var floorStores = stores?
+            .Where(s => s.FloorNumber == currentFloorIndex)
+            .OrderBy(s => s.StoreIn_AFloor_num)
+            .ToList();
+
+        if (floorStores?.Any() == true)
+        {
+            currentFloorStores = floorStores;
+            currentStoreIndex = 0;
+            selectedStore = currentFloorStores[currentStoreIndex];
+            OpenStoreModal(selectedStore);
+        }
+        else
+        {
+            selectedStore = null;
+            currentStoreIndex = -1;
+            showStoreModal = false; // Close modal if no stores on this floor
+        }
+        FilteredCategoryId = -1; // Reset filter
+        StateHasChanged();
+    }
+
+
+
+    private string GetStoreClasses(Store store)
+    {
+        var classes = new List<string>();
+
+        // Highlight for current store or rentable store
+        if (curClient?.Category != null && storeCategoriesMatchClient(store) && store.Id == selectedStore?.Id)
+        {
+            classes.Add("current-storeCanBuy");
+        }
+        else if (store.Id == selectedStore?.Id)
+        {
+            classes.Add("current-store");
+        }
+
+        // Highlight for editing store
+        if (editOrder.Id != 0 && store.Id == editOrder.Store.Id)
+        {
+            classes.Add("editing-store");
+        }
+
+        // Status-based classes
+        classes.Add($"status-{store.status.ToString().ToLower()}");
+
+        // User relationship classes, excluding rejected orders (Confirmed == false)
+        if (orders != null && curClient != null)
+        {
+            var userOrders = orders.Where(o => o.Store.Id == store.Id && o.Client.Id == curClient.Id && o.Confirmed != false).ToList();
+
+            if (userOrders.Any(o => o.RentalStartDate <= DateTime.Today && o.RentalEndDate >= DateTime.Today && o.Confirmed == true))
+            {
+                classes.Add("user-rented");
+            }
+            else if (userOrders.Any(o => o.RentalEndDate < DateTime.Today && o.Confirmed == true))
+            {
+                classes.Add("user-past");
+            }
+            else if (userOrders.Any(o => o.RentalStartDate > DateTime.Today && o.Confirmed == true))
+            {
+                classes.Add("user-owned");
+            }
+            // Optionally handle pending orders
+            else if (userOrders.Any(o => o.Confirmed == null))
+            {
+                classes.Add("user-pending");
+            }
+        }
+
+        // Disable interaction for non-editing stores during edit mode
+        if (editOrder.Id != 0 && store.Id != editOrder.Store.Id)
+        {
+            classes.Add("not-allowed");
+        }
+
+        // Add rentable-store class if the store matches the client's category
+        if (curClient?.Category != null && storeCategoriesMatchClient(store))
+        {
+            classes.Add("rentable-store");
+        }
+        else if (!IsDefaultFilter && filteredStores != null && filteredStores.Contains(store))
+        {
+            classes.Add("filtered-store");
+        }
+
+        return string.Join(" ", classes);
+    }
+
+
+
+    private bool storeCategoriesMatchClient(Store store)
+    {
+        var clientCategoryId = curClient.Category.Id;
+        var storeCategories = new[] { store.Category1?.Id, store.Category2?.Id, store.Category3?.Id };
+        return storeCategories.Any(c => c == clientCategoryId);
+    }
+    private void ViewStoreInMall(Store store)
+    {
+        SetCurStage(OrderStage.Stores); // Navigate to the mall map stage
+        currentFloorIndex = store.FloorNumber; // Set the floor to the store’s floor
+        OpenStoreModal(store); // Open the store’s detailed view
+    }
+    private bool ShowUpNavigation() => editOrder.Id == 0 && currentFloorIndex < Mall.NumberOfFloors;
+    private bool ShowDownNavigation() => editOrder.Id == 0 && currentFloorIndex > -Mall.NumberOfParkingFloors;
+    private bool HasSubsequentRental()
+    {
+        if (editOrder.Id == 0) return false;
+        return orders.Any(o =>
+            o.Store.Id == editOrder.Store.Id &&
+            o.RentalStartDate == editOrder.RentalEndDate.AddDays(1) &&
+            o.Id != editOrder.Id);
+    }
+    private string GetReportsBadgeText()
+    {
+        if (clientReports == null)
+            return "0/0";
+
+        var activeReports = clientReports
+            .Where(r => r.Status == ReportStatus.Resolved)
+            .Count();
+        var totalOrders = clientReports.Count;
+
+        return $"{activeReports}/{totalOrders}";
+    }
+    private Dictionary<int, int> GetOrderNumbers()
+    {
+        return orders
+            .Where(o => o.Client?.Email == Email)
+            .OrderBy(o => o.Date) // Order by date to assign numbers chronologically
+            .Select((o, i) => new { o.Id, Number = i + 1 })
+            .ToDictionary(x => x.Id, x => x.Number);
+    }
+    private string GetCartBadgeText()
+    {
+        if (orders == null || curClient == null)
+            return "0/0";
+
+        var userOrders = orders.Where(o => o.Client.Id == curClient.Id).ToList();
+        var activeOrders = userOrders
+            .Where(o => o.RentalStartDate <= DateTime.Today && o.RentalEndDate >= DateTime.Today)
+            .Count();
+        var totalOrders = userOrders.Count;
+
+        return $"{activeOrders}/{totalOrders}";
+    }
+    private double CalculateOrderTotalPrice(Order order)
+    {
+        int days = (order.RentalEndDate - order.RentalStartDate).Days;
+        days = Math.Max(days, 1); // Ensure at least 1 day
+        double dailyRate = order.Store.Price;
+        return dailyRate * days;
+    }
+    private async Task GoToLogin()
+    {
+        Console.WriteLine("Navigating to login...");
+
+        // Get current path without domain
+        var returnPath = Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery;
+        //Navigation.Uri : Gets the current full URL as a string(e.g., "https://chat.deepseek.com/a/chat/s/abc123").
+
+        // Navigation.ToAbsoluteUri(Navigation.Uri) Converts the string URL to a System.Uri object.
+        // This lets us access URL components(path, query, etc.) cleanly
+
+        // .PathAndQuery Extracts just the path + query string portion:
+        // From https://chat.deepseek.com/a/chat/s/abc123?filter=test
+        // Returns "/a/chat/s/abc123?filter=test"
+        UserStateService.PageFromThereCame = returnPath;
+        await SessionStorageService.SetItemAsync("PageFromThereCame", returnPath);
+        Navigation.NavigateTo(
+            $"/login"
+        );
+    }
+    private double CalculateReductionFee(Order order, DateTime newEndDate, DateTime originalEndDate)
+    {
+        if (newEndDate >= originalEndDate)
+        {
+            return 0; // No fee if the end date is extended or unchanged
+        }
+
+        int daysReduced = (originalEndDate - newEndDate).Days;
+        double dailyRate = order.Store.Price; // Assuming Price is the daily rate
+        double feePercentage = 0.01; // 1% per day reduced
+        return daysReduced * dailyRate * feePercentage;
+    }
+    private DateTime CalculateMinEndDate(Order order)
+    {
+        return order.RentalStartDate.AddMonths(1); // Minimum 1 months after start date
+    }
+}
+
+@code {
+    private bool IsNewOrder => editOrder.Id < 1;
+    private enum OrderStage
+    {
+        OrdersList,
+        Note,
+        Stores,
+        OrderReports
+    }
+    private OrderStage curOrderStage = OrderStage.Stores;
+    private Task SetCurStage(OrderStage stage)
+    {
+        if (curOrderStage == OrderStage.OrderReports) { CancelReport(); }
+
+        curOrderStage = stage;
+        if (stage != OrderStage.Stores)
+        {
+            showStoreModal = false;
+            selectedStore = null;
+        }
+        else
+        {
+            if (editOrder.Store != null)
+            {
+                OpenStoreModal(editOrder.Store);
+            }
+            else
+            {
+                // Automatically apply client's category filter
+                if (curClient?.Category != null && categories != null)
+                {
+                    var clientCategoryId = curClient.Category.Id;
+                    if (categories.Any(c => c.Id == clientCategoryId) && !SelectedCategoryIds.Contains(clientCategoryId))
+                    {
+                        SelectedCategoryIds.Clear();
+                        SelectedCategoryIds.Add(clientCategoryId);
+                        Filter();
+                    }
+                }
+            }
+        }
+        activeSection = stage switch
+        {
+            OrderStage.Note => "Note",
+            OrderStage.Stores => "Mall",
+            OrderStage.OrdersList => "Have",
+            OrderStage.OrderReports => "Reports",
+            _ => activeSection
+        };
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private string CurFolder4Display => $"{FileService.Folder4Display}/Stores";
+
+
+    private bool ValidateDates()
+    {
+        // Clear previous validation messages
+        moreValidations.Clear();
+
+        // Check if the store is set
+        if (editOrder.Store == null)
+        {
+            moreValidations.Add("Store is not selected.");
+            return false;
+        }
+
+        // Get the next available date using editOrder.Store
+        var nextAvailableDate = GetNextAvailableDate(editOrder.Store);
+        if (editOrder.RentalStartDate < nextAvailableDate)
+        {
+            moreValidations.Add($"❌ Start date must be on or after {nextAvailableDate:dd/MM/yyyy}");
+            return false;
+        }
+
+        if (editOrder.RentalEndDate <= editOrder.RentalStartDate)
+        {
+            moreValidations.Add("❌ End date must be after start date");
+            return false;
+        }
+
+        var minEndDate = editOrder.RentalStartDate.AddMonths(1);
+        if (editOrder.RentalEndDate < minEndDate)
+        {
+            moreValidations.Add($"❌ End date must be at least 1 month after start date ({minEndDate:dd/MM/yyyy})");
+            return false;
+        }
+
+        return true;
+    }
+}
+
+
+@code {
+    private List<Report>? reports;
+    private List<Report> clientReports = new List<Report>();
+    private Report newReport = new Report();
+    private string descriptionError = "";
+
+    private async void SubmitReport()
+    {
+        descriptionError = "";
+
+        // Validate the Description field
+        if (!ValidateDescription(newReport.Description))
+        {
+            descriptionError = "No word in the description can exceed 15 characters.";
+            StateHasChanged();
+            return; // Stop submission if validation fails
+        }
+
+        newReport.Order = orderToReport;
+        newReport.DateReport = DateTime.Now;
+        newReport.Status = ReportStatus.Pending;
+        if (!newReport.Priority.HasValue)
+            newReport.Priority = PriorityLevel.Medium; // Default to Medium if not selected
+
+        if (await ReportService.Create(newReport))
+        {
+            isShowPageMessage = true;
+            pageMessage = "Report submitted successfully!";
+            reports = await ReportService.Read();
+            clientReports = reports?.Where(r => r.Order?.Client?.Id == curClient?.Id).ToList() ?? new List<Report>();
+        }
+        else
+        {
+            isShowPageMessage = true;
+            pageMessage = "Error submitting report.";
+        }
+        CancelReport();
+        await InvokeAsync(StateHasChanged);
+    }
+    private void CancelReport()
+    {
+        newReport = new Report();
+        orderToReport = null;
+    }
+    // Custom validation method for Description
+    private bool ValidateDescription(string description)
+    {
+        if (string.IsNullOrEmpty(description))
+            return true; // Allow empty description if not required
+
+        var words = description.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var word in words)
+        {
+            if (word.Length > 15)
+            {
+                return false; // Word exceeds 15 characters
+            }
+        }
+        return true; // All words are within limit
+    }
+    //picture
+    public string CurFolder4DisplayReport => $"{FileService.Folder4Display}/Reports";
+    public async Task<bool> SaveFileAsync(IBrowserFile file, string? existingFileName = null)
+    {
+
+        try
+        {
+            // Call the file service to upload the file - returns the unique file name
+            string uniqueFileName = await FileService.SaveFileAsync(file, "Reports");
+            if (uniqueFileName == "") return false;
+            newReport.Picture = uniqueFileName;
+        }
+        catch (Exception ex)
+        {
+            // Handle any errors
+            pageMessage = $"Error uploading file: {ex.Message}";
+            isShowPageMessage = true;
+            return false;
+        }
+        return true;
+    }
+    private async Task HandleSelectedFile(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        //Validate the file type
+        if (!file.ContentType.StartsWith("image/"))
+        {
+            pageMessage = $"File must be an image";
+            isShowPageMessage = true;
+            return;
+        }
+        string curFile = newReport.Picture;// למקרה בו יש תמונה קודמת
+        if (file != null)
+            await SaveFileAsync(file, curFile);
+    }
+
+    private Order orderToReport;
+    private int orderIndex = 0;
+    private void StartReport(Order order)
+    {
+        orderToReport = order;
+        newReport = new Report { Order = orderToReport };
+        List<Order> AllclientOrders = orders.Where(o => o.Client?.Email == Email).ToList();
+        orderIndex = AllclientOrders.IndexOf(orderToReport) + 1;
+        SetCurStage(OrderStage.OrderReports);
+    }
+}
+
+
+@code {
+    private DateTime originalRentalStartDate;
+    private DateTime originalRentalEndDate;
+    private double originalPrice;
+
+    private string selectedStartMonth = DateTime.Now.Month.ToString();
+    private int selectedStartYear = DateTime.Now.Year;
+    private List<string> months = new List<string> { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
+    private List<int> years = Enumerable.Range(DateTime.Now.Year, 6).ToList(); // Current year + 5 years
+
+    private string selectedMonth;
+    private int selectedYear;
+    private void OnMonthChanged(ChangeEventArgs e)
+    {
+        selectedMonth = e.Value.ToString();
+        UpdateEndDateFromSelection();
+    }
+
+    private void OnYearChanged(ChangeEventArgs e)
+    {
+        selectedYear = int.Parse(e.Value.ToString());
+        UpdateEndDateFromSelection();
+    }
+
+    private void UpdateEndDateFromSelection()
+    {
+        int monthIndex = months.IndexOf(selectedMonth) + 1; // Convert to 1-based month
+        int daysInMonth = DateTime.DaysInMonth(selectedYear, monthIndex);
+        editOrder.RentalEndDate = new DateTime(selectedYear, monthIndex, daysInMonth);
+        StateHasChanged(); // Update UI if needed
+    }
+    //order CRUD:
+    private async void SaveOrEditOrder()
+    {
+        if (!ValidateDates())
+        {
+            StateHasChanged(); // Ensure UI updates if ValidateDates fails
+            return;
+        }
+
+        if (editOrder.Id != 0)
+        {
+
+            if (DateTime.Today > editOrder.Date.AddDays(15))
+            {
+                moreValidations.Add("Cannot update: more than 15 days have passed since order creation.");
+                StateHasChanged();
+                return;
+            }
+
+            var subsequentOrder = orders.FirstOrDefault(o =>
+                o.Store.Id == editOrder.Store.Id &&
+                o.RentalStartDate == editOrder.RentalEndDate.AddDays(1) &&
+                o.Id != editOrder.Id);
+            if (subsequentOrder != null)
+            {
+                moreValidations.Add("Cannot change rental period: another rental starts immediately after this one.");
+                StateHasChanged();
+                return;
+            }
+            var minEndDate = CalculateMinEndDate(editOrder);
+            if (editOrder.RentalEndDate < minEndDate)
+            {
+                moreValidations.Add($"End date cannot be earlier than {minEndDate:dd/MM/yyyy}.");
+                StateHasChanged();
+                return;
+            }
+        }
+        if (moreValidations.Any())
+        {
+            StateHasChanged(); // Update UI to show messages
+            return;
+        }
+
+        double reductionFee = 0;
+        if (editOrder.Id != 0 && editOrder.RentalEndDate < originalRentalEndDate)
+        {
+            reductionFee = CalculateReductionFee(editOrder, editOrder.RentalEndDate, originalRentalEndDate);
+        }
+
+        // order details
+        editOrder.Client = curClient;
+        if (editOrder.Id == 0)
+        {
+            editOrder.Date = DateTime.Now;
+            if (editOrder.Store == null)
+            {
+                isShowPageMessage = true;
+                pageMessage = "Error: Store is not selected.";
+                StateHasChanged();
+                return;
+            }
+            editOrder.Price = CalculateTotalPrice(editOrder.Store);
+        }
+        else // Existing order
+        {
+            editOrder.Price = CalculateTotalPrice(editOrder.Store); // Recalculate price if dates changed
+        }
+
+        // Save to database
+        if (editOrder.Id == 0)
+        {
+            if (await OrderService.Create(editOrder))
+            {
+                isShowPageMessage = true;
+                pageMessage = "✅ Order was Created";
+                if (editOrder.Store.status != Store.Status.Rented)
+                {
+                    editOrder.Store.status = Store.Status.Rented;
+                    await StoreService.Update(editOrder.Store);
+                }
+                isOrderSaved = true;
+                SetCurStage(OrderStage.OrdersList);
+            }
+            else
+            {
+                isShowPageMessage = true;
+                pageMessage = "Error adding Order";
+            }
+        }
+        else
+        {
+            if (editOrder.Confirmed != null)
+            {
+                isShowPageMessage = true;
+                pageMessage = "Cannot update: order is already confirmed or rejected.";
+                return;
+            }
+            if (await OrderService.Update(editOrder))
+            {
+                isShowPageMessage = true;
+                pageMessage = "Order was Updated 🔄";
+                if (reductionFee > 0)
+                {
+                    pageMessage += $" A reduction fee of {reductionFee:C} will be charged.";
+                }
+                isOrderSaved = true;
+                SetCurStage(OrderStage.OrdersList);
+            }
+            else
+            {
+                isShowPageMessage = true;
+                pageMessage = "Error Updating Order";
+            }
+        }
+
+        await LoadOrders();
+        await Task.Delay(8000);
+        isOrderSaved = false;
+        await InvokeAsync(StateHasChanged);
+    }
+    private void EditOrder(Order curOrder)
+    {
+        if (curOrder.Confirmed != null)
+        {
+            isShowPageMessage = true;
+            pageMessage = "Cannot edit confirmed or rejected orders.";
+            return;
+        }
+        PopulateEditOrder(curOrder);
+        var subsequentOrder = orders.FirstOrDefault(o =>
+            o.Store.Id == curOrder.Store.Id &&
+            o.RentalStartDate == curOrder.RentalEndDate.AddDays(1) &&
+            o.Id != curOrder.Id);
+        if (subsequentOrder != null)
+        {
+            isShowPageMessage = true;
+            pageMessage = "Can't: Another rental starts immediately after this one.";
+            InvokeAsync(StateHasChanged);
+            return;
+        }
+        editOrder = new Order(
+            curOrder.Id,
+            curOrder.Client,
+            curOrder.Note,
+            curOrder.Date,
+            curOrder.Store,
+            curOrder.Price,
+            curOrder.RentalStartDate,
+            curOrder.RentalEndDate,
+            curOrder.Confirmed
+        );
+        // Store original values
+        originalRentalStartDate = curOrder.RentalStartDate;
+        originalRentalEndDate = curOrder.RentalEndDate;
+        originalPrice = curOrder.Price;
+        selectedStore = editOrder.Store;
+
+        currentFloorIndex = editOrder.Store.FloorNumber;
+        OpenStoreModal(selectedStore);
+        SetCurStage(OrderStage.Stores);
+    }
+    private int GetOrderNumber(Order order)
+    {
+        if (orders == null || curClient == null)
+            return 0;
+
+        var clientOrders = orders
+            .Where(o => o.Client.Id == curClient.Id)
+            .OrderBy(o => o.Date) // Sort by date or another field
+            .ToList();
+
+        int index = clientOrders.FindIndex(o => o.Id == order.Id);
+        return index >= 0 ? index + 1 : 0; // Position is index + 1 (1-based)
+    }
+    private bool showPolicyModal = false;
+
+    private void ShowPolicy()
+    {
+        showPolicyModal = true;
+    }
+
+    private void ClosePolicyModal()
+    {
+        showPolicyModal = false;
+    }
+    // delete :
+    private Order orderToDelete = new Order();
+    private bool showConfirmDelete = false;
+    private double feeAmount;
+
+    private (bool canDelete, string message, double feeAmount) GetDeletionInfo(Order order)
+    {
+        var reportsForOrder = reports?.Where(report => report.Order.Id == order.Id).ToList() ?? new List<Report>();
+
+        if (reportsForOrder.Count > 0)
+        {
+            // Check if all associated reports are resolved
+            bool allResolved = reportsForOrder.All(report => report.Status == ReportStatus.Resolved);
+
+            if (!allResolved)
+            {
+                return (false, "Cannot delete order: some reports are still pending resolution. Please contact the manager for further assistance.", 0);
+            }
+        }
+
+
+        // Check for future rentals for the same store
+        bool hasFutureRentals = orders.Any(o => o.Store.Id == order.Store.Id &&
+                                                  o.RentalStartDate > order.RentalEndDate &&
+                                                  o.Id != order.Id);
+        if (hasFutureRentals)
+        {
+            return (false, "Cannot delete: there are future rentals booked for this store.", 0);
+        }
+
+        double totalPrice = CalculateOrderTotalPrice(order);
+
+        // If rental has already started
+        if (order.RentalStartDate <= DateTime.Today)
+        {
+            // Allow deletion only if within 10 days from the rental start date
+            if (DateTime.Today > order.RentalStartDate.AddDays(10))
+            {
+                return (false, "Cannot delete: rental has already started and the cancellation period has exceeded.", 0);
+            }
+
+            // Calculate a 1% cancellation fee
+            double fee = totalPrice * 0.01;
+            return (true, $"Are you sure you want to delete this order? A cancellation fee of {fee:C} will be charged.", fee);
+        }
+
+        // If rental hasn't started, calculate a 2% cancellation fee
+        double fee2 = totalPrice * 0.02;
+        return (true, $"Are you sure you want to delete this order? A cancellation fee of {fee2:C} will be charged.", fee2);
+    }
+
+    private string confirmDeleteMessage = "";
+
+    private void ConfirmDelete(Order curOrder)
+    {
+        var (canDelete, message, fee) = GetDeletionInfo(curOrder);
+        if (!canDelete)
+        {
+            isShowPageMessage = true;
+            pageMessage = message;
+        }
+        else
+        {
+            orderToDelete = curOrder;
+            confirmDeleteMessage = message;
+            feeAmount = fee; // Store the fee amount
+            showConfirmDelete = true;
+        }
+    }
+    private void Cancel_OrReset_Delete()
+    {
+        orderToDelete = new Order();
+        showConfirmDelete = false;
+        confirmDeleteMessage = "";
+        feeAmount = 0; // Reset the fee amount
+    }
+    private async Task Delete()
+    {
+        // Retrieve all reports for the order.
+        var reportsForOrder = reports?.Where(report => report.Order.Id == orderToDelete.Id)
+                                      .ToList() ?? new List<Report>();
+
+        // Loop through each report and delete it.
+        foreach (var report in reportsForOrder)
+        {
+            // Assuming ReportService.Delete accepts a report Id and returns a boolean indicating success.
+            bool reportDeleted = await ReportService.Delete(report.Id);
+            if (!reportDeleted)
+            {
+                // If any report fails to delete, show an error message and exit the loop.
+                isShowPageMessage = true;
+                pageMessage = $"Error deleting report {report.Id} for order {orderToDelete.Id}.";
+                Cancel_OrReset_Delete();
+                await LoadOrders();
+                return;
+            }
+            //Delete the picture
+            if (!string.IsNullOrEmpty(report.Picture))
+                await FileService.DeleteFileAsync(report.Picture, "Reports");
+        }
+        await Task.Delay(100);
+
+        // After deleting all associated reports, proceed to delete the order.
+        if (await OrderService.Delete(orderToDelete.Id))
+        {
+            // Check if the deleted order was active today
+            if (orderToDelete.RentalStartDate <= DateTime.Today && orderToDelete.RentalEndDate >= DateTime.Today)
+            {
+                // Check for any remaining active orders for this store
+                var otherActiveOrders = orders
+                    .Where(o => o.Store.Id == orderToDelete.Store.Id &&
+                                o.Id != orderToDelete.Id &&
+                                o.RentalStartDate <= DateTime.Today &&
+                                o.RentalEndDate >= DateTime.Today)
+                    .ToList();
+
+                if (!otherActiveOrders.Any())
+                {
+                    orderToDelete.Store.status = Store.Status.Available;
+                    await StoreService.Update(orderToDelete.Store);
+                }
+            }
+
+            isShowPageMessage = true;
+            pageMessage = $"Order {orderToDelete.Id} was deleted. A cancellation fee of {feeAmount:C} will be charged.";
+        }
+        else
+        {
+            isShowPageMessage = true;
+            pageMessage = "Error deleting order";
+        }
+
+        Cancel_OrReset_Delete();
+        await LoadOrders(); // Refresh the orders and stores
+    }
+
+
+}
+
+
+
+
+@********************* -> End of the code's body <- ******************** *@
+@code {
+    private string GetCurrentRenterName(Store store)
+    {
+        if (orders == null)
+            return "Available";
+
+        var currentDate = DateTime.Today;
+        var activeRental = orders
+            .Where(os => os.Store.Id == store.Id
+                      && os.Confirmed == true
+                      && os.RentalStartDate <= currentDate
+                      && os.RentalEndDate >= currentDate)
+            .OrderBy(os => os.RentalStartDate)
+            .FirstOrDefault();
+
+        return activeRental != null ? activeRental.Client.Name : "Available";
+    }
+    private Order GetActiveRentalByClient(Store store)
+    {
+        if (orders == null || curClient == null)
+            return null;
+
+        var currentDate = DateTime.Today;
+        return orders.FirstOrDefault(os =>
+            os.Store.Id == store.Id &&
+            os.Client.Id == curClient.Id &&
+            os.RentalStartDate <= currentDate &&
+            os.RentalEndDate >= currentDate
+        );
+    }
+    private bool IsRentedByUser(Store store)
+    {
+        if (orders == null || curClient == null)
+            return false;
+
+        return orders.Any(os => os.Store.Id == store.Id && os.Client.Id == curClient.Id);
+    }
+    private bool IsCurrentlyRentedByUser(Store store)
+    {
+        return GetActiveRentalByClient(store) != null;
+    }
+    private double CalculateTotalPrice(Store store)
+    {
+        double total = 0;
+
+        int days = (editOrder.RentalEndDate - editOrder.RentalStartDate).Days;
+        days = Math.Max(days, 1); // Ensure at least 1 day
+        double dailyRate = store.Price;
+        total += dailyRate * days;
+
+        return total;
+    }
+    private int rentalMonths = 6; // Default to 6 months
+
+    private void UpdateEndDate()
+    {
+        if (editOrder.RentalStartDate != default)
+        {
+            editOrder.RentalEndDate = editOrder.RentalStartDate.AddMonths(rentalMonths);
+        }
+    }
+
+    // For editing existing orders, calculate rentalMonths
+    private void PopulateEditOrder(Order order)
+    {
+        editOrder = new Order { /* Copy properties */ };
+        if (editOrder.RentalEndDate != default && editOrder.RentalStartDate != default)
+        {
+            rentalMonths = ((editOrder.RentalEndDate.Year - editOrder.RentalStartDate.Year) * 12) +
+                           (editOrder.RentalEndDate.Month - editOrder.RentalStartDate.Month);
+        }
+        UpdateEndDate();
+    }
+    private DateTime CalculateRentalStartDate(Store store)
+    {
+        var today = DateTime.Today;
+        var nextAvailable = GetNextAvailableDate(store); // Returns the date the store is free
+        var effectiveDate = nextAvailable > today ? nextAvailable : today;
+
+        // If already the 1st, use it; otherwise, move to the 1st of the next month
+        if (effectiveDate.Day == 1)
+        {
+            return effectiveDate;
+        }
+        return new DateTime(effectiveDate.Year, effectiveDate.Month, 1).AddMonths(1);
+    }
+    private DateTime GetNextAvailableDate(Store store)
+    {
+        if (orders == null)
+            return DateTime.Today;
+
+        var currentDate = DateTime.Today;
+        var futureConfirmedRentals = orders
+            .Where(os => os.Store.Id == store.Id && os.Confirmed == true && os.RentalEndDate >= currentDate && os.Id != editOrder.Id)
+            .OrderBy(os => os.RentalEndDate)
+            .ToList();
+
+        if (!futureConfirmedRentals.Any())
+            return DateTime.Today;
+
+        return futureConfirmedRentals.Last().RentalEndDate.AddDays(1);
+    }
+
+}
+@code {
+    private bool isOrderSaved = false;
+    private string activeSection = "Note"; // Set initial active section
+    private string welcomeMessage = "";
+
+
+    private async Task Logout()
+    {
+        UserStateService.Email = null;
+        UserStateService.Role = null;
+        await SessionStorageService.RemoveItemAsync("userEmail");
+        await SessionStorageService.RemoveItemAsync("userRole");
+        StateHasChanged();
+        Navigation.NavigateTo("/", true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Restore user state from session storage if not already set
+            if (!UserStateService.IsLoggedIn)
+            {
+                var email = await SessionStorageService.GetItemAsync("userEmail");
+                var roleString = await SessionStorageService.GetItemAsync("userRole");
+
+                if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(roleString) && Enum.TryParse<UserRole>(roleString, out var role))
+                {
+                    UserStateService.Email = email;
+                    UserStateService.Role = role;
+                }
+            }
+
+            // Check if the user is a client and get their details
+            if (UserStateService.IsLoggedIn && UserStateService.Role == UserRole.Client)
+            {
+                var client = await ClientService.GetByEmail(UserStateService.Email);
+                if (client != null)
+                {
+                    curClient = client;
+                    Email = curClient.Email;
+                    welcomeMessage = $"Hey {curClient.Name}!";
+                    // Always update clientReports when curClient is set
+                    clientReports = reports?.Where(r => r.Order?.Client?.Id == curClient.Id).ToList() ?? new List<Report>();
+                }
+            }
+            isLoading = false;  // Done checking, update the state
+
+            StateHasChanged();
+        }
+    }
+}
+@code {
+    //Filter:
+    private List<Store>? filteredStores;
+    private int filterPriceMin = 0;
+    private int filterPriceMax = maxPRICE;
+    const int maxPRICE = 99999999;
+    private List<int> SelectedCategoryIds = new List<int>();
+    private int FilteredCategoryId = -1;
+    private int selectedSquareMeterFilter = -1; // No filter initially
+    private Store.Status? selectedStatusFilter = null; // No filter initially
+
+    public async void Filter()
+    {
+        if (!IsDefaultFilter)
+        {
+            filteredStores = new List<Store>();
+
+            foreach (Store store in stores)
+            {
+                if (ISFilterOk(store))
+                    filteredStores.Add(store);
+            }
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+
+    public bool ISFilterOk(Store store)
+    {
+        // Price filter
+        double storePrice = store.Price;
+        if (storePrice < filterPriceMin || storePrice > filterPriceMax)
+            return false;
+
+        if (SelectedCategoryIds.Any())
+        {
+            var storeCategories = new[] { store.Category1?.Id, store.Category2?.Id, store.Category3?.Id };
+            if (!storeCategories.Any(c => c.HasValue && SelectedCategoryIds.Contains(c.Value)))
+                return false;
+        }
+
+        // Square Meter filter
+        if (selectedSquareMeterFilter != -1 && store.SquareMeter != selectedSquareMeterFilter)
+            return false;
+
+        // Status filter
+        if (selectedStatusFilter != null && store.status != selectedStatusFilter)
+            return false;
+
+        return true;
+    }
+
+
+    private void OnFilterByPriceMinChanged(ChangeEventArgs e)
+    {
+        // Initialize filterPriceMin to 0
+        filterPriceMin = 0;
+
+        // Check if the input is not null or empty and if it can be parsed to an integer
+        if (!string.IsNullOrEmpty(e.Value?.ToString()) && int.TryParse(e.Value.ToString(), out int parsedValue))
+        {
+            filterPriceMin = parsedValue;
+
+            // Validate the range of filterPriceMin
+            if (filterPriceMin < 0)
+            {
+                filterPriceMin = 0; // Ensure filterPriceMin is at least 0
+            }
+            else if (filterPriceMin >= filterPriceMax)
+            {
+                filterPriceMin = filterPriceMax - 1; // Ensure filterPriceMin is less than filterPriceMax
+            }
+        }
+
+        // Call the Filter method after processing the input
+        Filter();
+    }
+
+    private void OnFilterByPriceMaxChanged(ChangeEventArgs e)
+    {
+        filterPriceMax = maxPRICE;
+
+        // Check if the input is not null or empty and if it can be parsed to an integer
+        if (!string.IsNullOrEmpty(e.Value?.ToString()) && int.TryParse(e.Value.ToString(), out int parsedValue))
+        {
+            filterPriceMax = parsedValue;
+
+            // Validate the range of filterPriceMax
+            if (filterPriceMax <= filterPriceMin)
+            {
+                filterPriceMax = filterPriceMin + 1; // Ensure filterPriceMax is at least filterPriceMin + 1
+            }
+            else if (filterPriceMax > maxPRICE)
+            {
+                filterPriceMax = maxPRICE; // Cap filterPriceMax at 120
+            }
+        }
+
+        // Call the Filter method after processing the input
+        Filter();
+    }
+
+    private string GetCategoryPrompt()
+    {
+        return SelectedCategoryIds.Count switch
+        {
+            0 => "Select up to 3 categories",
+            1 => "Select 2 more categories",
+            2 => "Select 1 more category",
+            _ => "Maximum 3 categories selected"
+        };
+    }
+    private void AddCategoryFilter(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int selectedId) && selectedId != -1)
+        {
+            if (!SelectedCategoryIds.Contains(selectedId) && SelectedCategoryIds.Count < 3)
+            {
+                SelectedCategoryIds.Add(selectedId);
+                FilteredCategoryId = -1; // Reset the select
+                Filter();
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void RemoveCategoryFilter(int catId)
+    {
+        SelectedCategoryIds.Remove(catId);
+        Filter();
+        StateHasChanged();
+    }
+
+
+    private void OnFilterBySquareMeterChanged(ChangeEventArgs e)
+    {
+        selectedSquareMeterFilter = int.Parse(e.Value.ToString());
+        Filter();
+    }
+
+    private void OnFilterByStatusChanged(ChangeEventArgs e)
+    {
+        selectedStatusFilter = Enum.Parse<Store.Status>(e.Value.ToString());
+        Filter();
+    }
+
+    // Update IsDefaultFilter
+    private bool IsDefaultFilter =>
+        filterPriceMin == 0 &&
+        filterPriceMax == maxPRICE &&
+        !SelectedCategoryIds.Any() &&
+        selectedSquareMeterFilter == -1 &&
+        selectedStatusFilter == null;
+
+    // Update filter reset
+    public void filter_ToClean()
+    {
+        filterPriceMin = 0;
+        filterPriceMax = maxPRICE;
+        SelectedCategoryIds.Clear();
+        StateHasChanged();
+        selectedSquareMeterFilter = -1;
+        selectedStatusFilter = null;
+        filteredStores = null;
+    }
+    private bool isFilterVisible = true;
+
+    public async void HideFilter()
+    {
+        isFilterVisible = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public async void ShowFilter()
+    {
+        isFilterVisible = true;
+        await InvokeAsync(StateHasChanged);
+    }
+    private int GetFilteredCountForFloor(int floorNumber)
+    {
+        var storesToCheck = filteredStores ?? stores;
+        return storesToCheck?.Count(s => s.FloorNumber == floorNumber) ?? 0;
+    }
+}
+@********************* -> End of the code's body <- ******************** *@
+

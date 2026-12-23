@@ -1,0 +1,165 @@
+﻿@page "/report/detailed"
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject OrderService OrderService
+@inject ReportService ReportService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+<link href="otherpages/graths/graths.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+
+<div class="report-container" style="max-width: 1800px;">
+    <div class="report-header">
+        <h1>Store Rental List</h1>
+        <p>Generated on @reportDate</p>
+    </div>
+
+    <button class="print-button" @onclick="PrintReport">Print Report</button>
+
+    @if (rentals != null)
+    {
+        <p class="page-message">@pageMessage</p>
+        <div class="store-count">Number of rentals: @((filteredRentals ?? rentals).Count)</div>
+        <table class="store-table">
+            <thead>
+                <tr>
+                    @foreach (Column curColumn in Enum.GetValues(typeof(Column)))
+                    {
+                        if (curColumn == Column.Complaints)
+                        {
+                            <th>@(GetColumnName(curColumn))</th> <!-- Complaints not sortable -->
+                        }
+                        else
+                        {
+                            <th @onclick="() => Sort(curColumn)">@(GetColumnName(curColumn))</th>
+                        }
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var rental in filteredRentals ?? rentals)
+                {
+                    <tr>
+                        <td>@rental.Store.Id</td>
+                        <td>@rental.Store.Description</td>
+                        <td>@rental.Client.Name</td>
+                        <td>@rental.RentalStartDate.ToString("dd-MM-yyyy") to @rental.RentalEndDate.ToString("dd-MM-yyyy")</td>
+                        <td>@rental.Price.ToString("N0")</td>
+                        <td>
+                            @if (reportsByOrder.ContainsKey(rental.Id) && reportsByOrder[rental.Id].Any())
+                            {
+                                foreach (var report in reportsByOrder[rental.Id])
+                                {
+                                    <div>@report.Description (Category: @report.Category, Status: @report.Status)</div>
+                                }
+                            }
+                            else
+                            {
+                                <div>No complaints</div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    // Enum for table columns
+    private enum Column
+    {
+        StoreId,
+        StoreDescription,
+        Client,
+        RentPeriod,
+        Price,
+        Complaints
+    }
+
+    // Data and UI state properties
+    private List<Order> rentals;
+    private List<Order> filteredRentals;
+    private Dictionary<int, List<Report>> reportsByOrder;
+    private Column currentSortColumn = Column.RentPeriod;
+    private bool isAscending = true;
+    private string pageMessage = "";
+    private string reportDate;
+
+    // Initialize the page
+    protected override async Task OnInitializedAsync()
+    {
+        rentals = await OrderService.Read();
+        var allReports = await ReportService.Read();
+        reportsByOrder = allReports.GroupBy(r => r.Order.Id).ToDictionary(g => g.Key, g => g.ToList());
+        filteredRentals = null;
+        pageMessage = "";
+        reportDate = DateTime.Now.ToString("MMMM dd, yyyy");
+        Sort(currentSortColumn); // Initial sort by RentPeriod ascending
+    }
+
+    // Sort the rental list based on the selected column
+    private void Sort(Column curColumn)
+    {
+        if (currentSortColumn == curColumn)
+        {
+            isAscending = !isAscending;
+        }
+        else
+        {
+            currentSortColumn = curColumn;
+            isAscending = true;
+        }
+
+        var targetList = filteredRentals ?? rentals;
+        switch (currentSortColumn)
+        {
+            case Column.StoreId:
+                targetList = isAscending ? targetList.OrderBy(r => r.Store.Id).ToList() : targetList.OrderByDescending(r => r.Store.Id).ToList();
+                break;
+            case Column.StoreDescription:
+                targetList = isAscending ? targetList.OrderBy(r => r.Store.Description).ToList() : targetList.OrderByDescending(r => r.Store.Description).ToList();
+                break;
+            case Column.Client:
+                targetList = isAscending ? targetList.OrderBy(r => r.Client.Name).ToList() : targetList.OrderByDescending(r => r.Client.Name).ToList();
+                break;
+            case Column.RentPeriod:
+                targetList = isAscending ? targetList.OrderBy(r => r.RentalStartDate).ToList() : targetList.OrderByDescending(r => r.RentalStartDate).ToList();
+                break;
+            case Column.Price:
+                targetList = isAscending ? targetList.OrderBy(r => r.Price).ToList() : targetList.OrderByDescending(r => r.Price).ToList();
+                break;
+            case Column.Complaints:
+                targetList = isAscending ? targetList.OrderBy(r => reportsByOrder.ContainsKey(r.Id) ? reportsByOrder[r.Id].Count : 0).ToList() : targetList.OrderByDescending(r => reportsByOrder.ContainsKey(r.Id) ? reportsByOrder[r.Id].Count : 0).ToList();
+                break;
+        }
+
+        if (filteredRentals != null)
+            filteredRentals = targetList;
+        else
+            rentals = targetList;
+
+        pageMessage = $"Sorted by {GetColumnName(curColumn)} {(isAscending ? "⬆" : "⬇")}";
+        StateHasChanged();
+    }
+
+    // Get display name for column headers
+    private string GetColumnName(Column column)
+    {
+        return column switch
+        {
+            Column.StoreId => "Store ID",
+            Column.StoreDescription => "Store Description",
+            Column.Client => "Client",
+            Column.RentPeriod => "Rent Period",
+            Column.Price => "Price",
+            Column.Complaints => "Complaints",
+            _ => column.ToString()
+        };
+    }
+
+    // Print the report
+    private async Task PrintReport()
+    {
+        await JSRuntime.InvokeVoidAsync("window.print");
+    }
+}

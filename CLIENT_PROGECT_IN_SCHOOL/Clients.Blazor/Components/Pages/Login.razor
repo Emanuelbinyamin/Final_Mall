@@ -1,0 +1,684 @@
+﻿@page "/login"
+@inject SessionStorageService SessionStorageService
+@inject UserStateService UserStateService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@using System.ComponentModel.DataAnnotations;
+@inject NavigationManager Navigation
+
+@inject ClientService ClientService
+@inject CategoryService CategoryService
+@inject ManagerService ManagerService
+@inject MallService MallService
+@inject StoreService StoreService
+
+<link href="otherpages/login.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<style>
+    body {
+        background-image: url('../images/Headers/header4.jpg'); /*2,4?,5?,6?*/
+        background-size: cover; /* Ensure the image covers the entire viewport */
+        background-position: center; /* Center the image */
+        background-repeat: no-repeat; /* Prevent tiling */
+        background-attachment: fixed; /* Keep the background fixed while scrolling */
+    }
+
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        overflow: hidden;
+    }
+
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgb(41, 47, 43, 0.60); /* Darker overlay */
+            z-index: 1;
+        }
+</style>
+<title>Login / Sign Up</title>
+
+@********************* -> Start of the code's body <- ******************** *@
+
+
+<section id="register" class="royal-register">
+    @if (isShowPageMessage)
+    {
+        <div class="royal-backdrop">
+            <div class="royal-confirmation-dialog">
+                <h1 class="royal-confirmation-text">@pageMessage</h1>
+                <div class="royal-button-group">
+                    <button class="royal-confirm-button" @onclick="ClearMessage">Close</button>
+                </div>
+            </div>
+        </div>
+    }
+    @if (UserStateService.IsLoggedIn)
+    {
+        <EditForm Model="@EditModel" OnValidSubmit="HandleUpdate">
+            <DataAnnotationsValidator />
+            <h2 class="royal-section-title">
+                Update @(UserStateService.Role == UserRole.Manager ? "Manager" : "Client") Profile
+                <button type="submit">Save Changes</button>
+            </h2>
+
+            <!-- Name Field -->
+            <div class="royal-form-group">
+                <label class="royal-label" for="login-name">Name</label>
+                <InputText id="login-name"
+                           @bind-Value="EditModel.LoginName"
+                           class="royal-input"
+                           disabled />
+            </div>
+
+            <!-- Email Field -->
+            <div class="royal-form-group">
+                <label class="royal-label" for="login-email">Email</label>
+                <InputText id="login-email" @bind-Value="EditModel.LoginEmail" class="royal-input" />
+            </div>
+
+            <!-- Password Field -->
+            <div class="royal-password-wrapper">
+                <InputText id="login-password"
+                           @bind-Value="EditModel.LoginPassword"
+                           type="@passwordInputType"
+                           class="royal-input"
+                           placeholder="Password" />
+                <button type="button" class="royal-toggle-password"
+                        @onclick="TogglePasswordVisibility">
+                    @passwordIcon
+                </button>
+            </div>
+            @if (moreValidations.Count > 0)
+            {
+                <div class="validation-errors">
+                    @foreach (var error in moreValidations)
+                    {
+                        <div class="validation-message">@error</div>
+                    }
+                </div>
+            }
+            <ValidationSummary />
+            <hr class="royal-divider" />
+            <button type="button" class="btn btn-secondary"
+                    @onclick="RedirectTo_PageFromThereCame">
+                Cancel
+            </button>
+        </EditForm>
+    }
+    else
+    {
+        @if (isLogin)
+        {
+            <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
+                <h2 class="royal-section-title"><button type="submit">@(isLogin ? "Login" : "Sign-Up")</button></h2>
+                <div class="royal-form-group">
+                    <label class="royal-label" for="login-name">Name</label>
+                    <InputText id="login-name" @bind-Value="loginModel.LoginName" class="royal-input" placeholder=" " />
+                </div>
+
+                <div class="royal-form-group">
+                    <label class="royal-label" for="login-email">Email</label>
+                    <InputText id="login-email" @bind-Value="loginModel.LoginEmail" class="royal-input" placeholder=" " />
+                </div>
+
+                <!-- Password input with show/hide -->
+                <div class="royal-password-wrapper">
+                    <InputText id="login-password" @bind-Value="loginModel.LoginPassword" placeholder="Password" type="@passwordInputType" class="royal-input" />
+                    <button type="button" class="royal-toggle-password" @onclick="TogglePasswordVisibility">
+                        @passwordIcon
+                    </button>
+                </div>
+
+                <ValidationSummary />
+                <hr class="royal-divider" />
+
+                @if (malls != null)
+                {
+                    <p class="royal-switch-mode">
+                        Don't have an account? <span @onclick="ShowSignUp">Sign Up</span>
+                    </p>
+                }
+            </EditForm>
+        }
+        else
+        {
+            @* SIGN UP FOR MANAGER *@
+            @if (!managerExists)
+            {
+                <EditForm Model="editManager" OnValidSubmit="SaveManager">
+                    <h2 class="royal-section-title"><button type="submit">@(isLogin ? "Login" : "Sign-Up")</button></h2>
+                    <div class="manager-form">
+                        <DataAnnotationsValidator />
+
+                        <InputText @bind-Value="editManager.Name" placeholder="Manager's Name" class="royal-input" />
+                        <InputText @bind-Value="editManager.Email" placeholder="Email" class="royal-input" />
+
+                        <!-- Password input with show/hide -->
+                        <div class="royal-password-wrapper">
+                            <InputText @bind-Value="editManager.Password" placeholder="Password" type="@passwordInputType" class="royal-input" />
+                            <button type="button" class="royal-toggle-password" @onclick="TogglePasswordVisibility">
+                                @passwordIcon
+                            </button>
+                        </div>
+                        <ValidationSummary />
+
+                        <hr class="royal-divider" />
+                        <p class="royal-switch-mode">Already have an account? <span @onclick="ShowLogin">Login</span></p>
+                    </div>
+                </EditForm>
+            }
+            @* SIGN UP FOR CLIENT *@
+            else if (malls != null)
+            {
+                @if (companies != null && categories != null)
+                {
+                    <EditForm Model="editClient" OnValidSubmit="SaveClient">
+                        <h2 class="royal-section-title"><button type="submit">@(isLogin ? "Login" : "Sign-Up")</button></h2>
+                        <div class="client-form">
+                            <DataAnnotationsValidator />
+
+                            <!-- Row 1: Email and Password -->
+                            <div class="client-row">
+                                <InputText @bind-Value="editClient.Email" placeholder="Email" class="royal-input" />
+
+                                <div class="royal-password-wrapper">
+                                    <InputText @bind-Value="editClient.Password" placeholder="Password" type="@passwordInputType" class="royal-input" />
+                                    <button type="button" class="royal-toggle-password" @onclick="TogglePasswordVisibility">
+                                        @passwordIcon
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Row 2: Category and Company selects -->
+                            <div class="client-row">
+                                <div class="royal-select-wrapper">
+                                    <label class="royal-label">Select a category</label>
+                                    <InputSelect @bind-Value="selectedCategoryId" class="royal-select">
+                                        <option value="-1" disabled selected>Choose a category</option>
+                                        @foreach (var category in categories)
+                                        {
+                                            <option value="@category.Id">ID: @category.Id, Name: @category.Name</option>
+                                        }
+                                    </InputSelect>
+                                    @foreach (var category in categories)
+                                        if (category.Id == selectedCategoryId) editClient.Category = category;
+                                </div>
+
+                                <div class="royal-select-wrapper">
+                                    <label class="royal-label" for="companyName">Company Name</label>
+                                    <InputText id="companyName" @bind-Value="companyName" class="royal-input" placeholder="Your company name" />
+
+                                </div>
+                            </div>
+
+                            @if (moreValidations.Count > 0)
+                            {
+                                <ul class="royal-validation-list">
+                                    @for (int i = 0; i < moreValidations.Count; i++)
+                                    {
+                                        <li class="royal-validation-message">@moreValidations[i]</li>
+                                    }
+                                </ul>
+                            }
+                            <ValidationSummary />
+                            <hr class="royal-divider" />
+                            <p class="royal-switch-mode">Already have an account? <span @onclick="ShowLogin">Login</span></p>
+                        </div>
+                    </EditForm>
+                }
+                else
+                {
+                    <div class="royal-loading">
+                        <div class="message">
+                            Please wait while we prepare your experience...
+                        </div>
+                    </div>
+                }
+            }
+        }
+    }
+</section>
+
+
+@********************* -> End of the code's body <- ******************** *@
+
+
+
+@********************* -> Start code: <- ******************** *@
+@code {
+    private Manager curManager;
+    private Client curClient;
+    private LoginModel EditModel = new LoginModel();
+
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Restore user state from session storage if not already set
+            if (!UserStateService.IsLoggedIn)
+            {
+                var email = await SessionStorageService.GetItemAsync("userEmail");
+                var roleString = await SessionStorageService.GetItemAsync("userRole");
+
+                if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(roleString) && Enum.TryParse<UserRole>(roleString, out var role))
+                {
+                    UserStateService.Email = email;
+                    UserStateService.Role = role;
+                }
+            }
+
+            if (UserStateService.IsLoggedIn)
+            {
+                if (UserStateService.Role == UserRole.Manager)
+                {
+                    curManager = await ManagerService.GetByEmail(UserStateService.Email);
+                    if (curManager != null)
+                    {
+                        EditModel = new LoginModel
+                            {
+                                LoginName = curManager.Name,
+                                LoginEmail = curManager.Email,
+                                LoginPassword = curManager.Password
+                            };
+                    }
+                }
+                else if (UserStateService.Role == UserRole.Client)
+                {
+                    curClient = await ClientService.GetByEmail(UserStateService.Email);
+                    if (curClient != null)
+                    {
+                        EditModel = new LoginModel
+                            {
+                                LoginName = curClient.Name,
+                                LoginEmail = curClient.Email,
+                                LoginPassword = curClient.Password
+                            };
+                    }
+                }
+                StateHasChanged();
+            }
+            if (string.IsNullOrEmpty(UserStateService.PageFromThereCame))
+            {
+                UserStateService.PageFromThereCame = await SessionStorageService.GetItemAsync("PageFromThereCame");
+            }
+
+            StateHasChanged();
+        }
+    }
+
+    private string updateError = "";
+    private async void HandleUpdate()
+    {
+        if (UserStateService.Role == UserRole.Manager)
+        {
+            editManager = new Manager
+                {
+                    Id = curManager.Id,
+                    Name = EditModel.LoginName,
+                    Email = EditModel.LoginEmail,
+                    Password = EditModel.LoginPassword
+                };
+            await SaveManager();
+
+        }
+        else if (UserStateService.Role == UserRole.Client)
+        {
+            editClient = new Client
+                {
+                    Id = curClient.Id,
+                    Name = EditModel.LoginName,
+                    Email = EditModel.LoginEmail,
+                    Password = EditModel.LoginPassword
+                };
+            await SaveClient();
+        }
+    }
+    private async Task RedirectTo_PageFromThereCame()
+    {
+        // Retrieve the target URL from the user state
+        var targetUrl = UserStateService.PageFromThereCame;
+        if (!string.IsNullOrWhiteSpace(targetUrl))
+        {
+            // remove it from session storage and clear the state
+            await SessionStorageService.RemoveItemAsync("PageFromThereCame");
+            UserStateService.PageFromThereCame = null;
+
+            // Redirect to the saved URL
+            Navigation.NavigateTo(targetUrl);
+        }
+        else
+        {
+            // Fallback: navigate to the home page.
+            Navigation.NavigateTo("/");
+        }
+    }
+
+}
+@code {
+    // Flag to show either login or sign-up form.
+    private bool isLogin = true;
+
+    private LoginModel loginModel = new LoginModel();
+
+    private void ShowLogin()
+    {
+        isLogin = true; ClearForm();
+    }
+
+    private void ShowSignUp()
+    {
+        isLogin = false; ClearForm();
+    }
+
+    // Password visibility variables
+    private bool isPasswordVisible = false;
+    private string passwordInputType => isPasswordVisible ? "text" : "password";
+    private string passwordIcon => isPasswordVisible ? "🙈" : "👁️"; // Use different icons for visibility states
+
+    private void TogglePasswordVisibility()
+    {
+        isPasswordVisible = !isPasswordVisible;
+    }
+
+    private async void HandleLogin()
+    {
+        var manager = await ManagerService.GetByEmail(loginModel.LoginEmail);
+        var client = await ClientService.GetByEmail(loginModel.LoginEmail);
+
+        if (manager != null && manager.Password == loginModel.LoginPassword && manager.Name == loginModel.LoginName)
+        {
+            UserStateService.Email = manager.Email;
+            UserStateService.Role = UserRole.Manager;
+            await SessionStorageService.SetItemAsync("userEmail", manager.Email);
+            await SessionStorageService.SetItemAsync("userRole", UserRole.Manager.ToString());
+            await Task.Delay(100); // Ensure JS interop completes
+            Navigation.NavigateTo(malls == null ? "/createmall" : "/managerHome");
+        }
+        else if (client != null && client.Password == loginModel.LoginPassword && client.Name == loginModel.LoginName)
+        {
+            UserStateService.Email = client.Email;
+            UserStateService.Role = UserRole.Client;
+            await SessionStorageService.SetItemAsync("userEmail", client.Email);
+            await SessionStorageService.SetItemAsync("userRole", UserRole.Client.ToString());
+            await Task.Delay(100); // Ensure JS interop completes
+            Navigation.NavigateTo("/order");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Invalid email or password or name.");
+        }
+    }
+
+}
+@code {
+    private Manager editManager = new Manager();
+
+    private async Task SaveManager()
+    {
+        moreValidations = new List<string>();
+
+        // Email check logic
+        var existingManagerWithEmail = await ManagerService.GetByEmail(editManager.Email);
+        var existingClientWithEmail = await ClientService.GetByEmail(editManager.Email);
+
+        // If updating, allow same email for current user
+        if (existingManagerWithEmail != null &&
+            (curManager == null || existingManagerWithEmail.Id != curManager.Id))
+        {
+            moreValidations.Add("Email is already registered.");
+        }
+        if (existingClientWithEmail != null)
+        {
+            moreValidations.Add("Email is already registered by a client.");
+        }
+
+        // Password check logic
+        var existingManagerWithPassword = await ManagerService.GetByPassword(editManager.Password);
+        var existingClientWithPassword = await ClientService.GetByPassword(editManager.Password);
+
+        // Allow same password for current user
+        if (existingManagerWithPassword != null &&
+            (curManager == null || existingManagerWithPassword.Id != curManager.Id))
+        {
+            moreValidations.Add("Password is already in use by another manager.");
+        }
+        if (existingClientWithPassword != null)
+        {
+            moreValidations.Add("Password is already in use by a client.");
+        }
+
+        if (moreValidations.Count > 0)
+        {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        if (editManager.Id == 0)
+        {
+            if (await ManagerService.Create(editManager))
+            {
+                UserStateService.Email = editManager.Email;
+                UserStateService.Role = UserRole.Manager;
+                await SessionStorageService.SetItemAsync("userEmail", editManager.Email);
+                await SessionStorageService.SetItemAsync("userRole", UserRole.Manager.ToString());
+                isShowPageMessage = true; pageMessage = "Manager was added";
+                await Task.Delay(100); // Ensure JS interop completes
+                Navigation.NavigateTo("/createmall");
+            }
+            else
+            { isShowPageMessage = true; pageMessage = "Error addind Manager"; }
+        }
+        else
+        {
+            if (await ManagerService.Update(editManager))
+            {
+                UserStateService.Email = editManager.Email;
+                UserStateService.Role = UserRole.Manager;
+                await SessionStorageService.SetItemAsync("userEmail", editManager.Email);
+                await SessionStorageService.SetItemAsync("userRole", UserRole.Manager.ToString());
+                isShowPageMessage = true; pageMessage = "Manager was updated";
+                await Task.Delay(100); // Ensure JS interop completes
+                await RedirectTo_PageFromThereCame();
+            }
+            else
+            { isShowPageMessage = true; pageMessage = "Error addind Manager"; }
+        }
+        ClearForm();
+        ShowLogin();
+        await InvokeAsync(StateHasChanged); 
+    }
+
+}
+
+@code {
+    private List<Company>? companies;
+    private List<Category>? categories;
+    private List<Mall>? malls;
+    int selectedCategoryId = -1;
+    private string companyName = "";
+
+    private Client editClient = new Client();
+
+    private List<Manager>? managers;
+    private bool managerExists = false;
+
+    private bool isShowPageMessage = false;
+    private string pageMessage = "";
+
+    private List<string> moreValidations = new List<string>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SetDefaults();
+
+    }
+    private async Task LoadClients()
+    {
+        await SetDefaults();
+        // Reset input editClient
+        ClearForm();
+        await InvokeAsync(StateHasChanged); 
+    }
+
+
+    private void ClearMessage()
+    {
+        isShowPageMessage = false;
+        pageMessage = "";
+    }
+
+    protected async Task SetDefaults()
+    {
+        managers = await ManagerService.Read();
+        managerExists = managers.Count > 0;
+        isLogin = managerExists;
+        malls = await MallService.Read();
+        ///
+        /******************** -> Start the category select <- ******************** */
+        // Fetch all categories initially
+        var allCategories = await CategoryService.Read();
+        // Fetch all stores from the store database
+        var stores = await StoreService.Read();
+        // Get distinct category IDs from stores
+        var availableCategoryIds = stores
+            .SelectMany(store => new[] { store.Category1?.Id, store.Category2?.Id, store.Category3?.Id })
+            .Where(id => id != null)
+            .Distinct()
+            .ToList();
+        // Filter categories to only those assigned to at least one store
+        categories = allCategories
+            .Where(category => availableCategoryIds.Contains(category.Id))
+            .ToList(); companies = await ClientService.GetAllCompaniesAsync();
+        /******************** -> End the category select <- ******************** */
+        ///
+        companies = await ClientService.GetAllCompaniesAsync();
+        moreValidations = new List<string>();
+    }
+    private void ClearForm()
+    {
+        editManager = new Manager();
+        editClient = new Client();
+        isPasswordVisible = false;
+        selectedCategoryId = -1;
+    }
+    private async Task SaveClient()
+    {
+        moreValidations = new List<string>();
+
+
+        // Email check logic
+        var existingManagerWithEmail = await ManagerService.GetByEmail(editClient.Email);
+        var existingClientWithEmail = await ClientService.GetByEmail(editClient.Email);
+
+        // If updating, allow same email for current user
+        if (existingClientWithEmail != null &&
+            (curClient == null || existingClientWithEmail.Id != curClient.Id))
+        {
+            moreValidations.Add("Email is already registered.");
+        }
+        if (existingManagerWithEmail != null)
+        {
+            moreValidations.Add("Email is already registered by a manager.");
+        }
+
+        // Password check logic
+        var existingManagerWithPassword = await ManagerService.GetByPassword(editClient.Password);
+        var existingClientWithPassword = await ClientService.GetByPassword(editClient.Password);
+
+        // Allow same password for current user
+        if (existingClientWithPassword != null &&
+            (curClient == null || existingClientWithPassword.Id != curClient.Id))
+        {
+            moreValidations.Add("Password is already in use by another client.");
+        }
+        if (existingManagerWithPassword != null)
+        {
+            moreValidations.Add("Password is already in use by a manager.");
+        }
+
+        if (curClient == null)
+        {
+            if (selectedCategoryId < 1) moreValidations.Add("Category is required");
+
+            foreach (var category in categories)
+            {
+                if (category.Id == selectedCategoryId)
+                {
+                    editClient.Category = category;
+                }
+            }
+            // Check if the company exists in the companies list
+            if (!companies.Any(c => c.Name.Equals(companyName, StringComparison.OrdinalIgnoreCase)))
+            {
+                moreValidations.Add("Company not found.");
+            }
+            else
+            {
+                var matchedCompany = companies.First(c => c.Name.Equals(companyName, StringComparison.OrdinalIgnoreCase));
+                editClient.Name = matchedCompany.Name;
+                editClient.Url = matchedCompany.Url;
+
+                // Check if a client with this company name already exists
+                var existingClientWithName = await ClientService.GetByName(editClient.Name);
+                if (existingClientWithName != null)
+                {
+                    moreValidations.Add("A client with this company name already exists.");
+                }
+            }
+        }
+        if (moreValidations.Count > 0)// before the saving!!
+        {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        if (editClient.Id == 0)
+        {
+            if (await ClientService.Create(editClient))
+            {
+                UserStateService.Email = editClient.Email;
+                UserStateService.Role = UserRole.Client;
+                await SessionStorageService.SetItemAsync("userEmail", editClient.Email);
+                await SessionStorageService.SetItemAsync("userRole", UserRole.Client.ToString());
+                isShowPageMessage = true; pageMessage = "Client was added";
+                await Task.Delay(100); // Ensure JS interop completes
+                Navigation.NavigateTo("/order");
+            }
+            else
+            { isShowPageMessage = true; pageMessage = "Error addind Client"; }
+        }
+        else
+        {
+            editClient.Category = curClient.Category;
+            editClient.Url = curClient.Url;
+            if (await ClientService.Update(editClient))
+            {
+                UserStateService.Email = editClient.Email;
+                UserStateService.Role = UserRole.Client;
+                await SessionStorageService.SetItemAsync("userEmail", editClient.Email);
+                await SessionStorageService.SetItemAsync("userRole", UserRole.Client.ToString());
+                isShowPageMessage = true; pageMessage = "Client was updated";
+                await Task.Delay(100); // Ensure JS interop completes
+                await RedirectTo_PageFromThereCame();
+            }
+            else
+            { isShowPageMessage = true; pageMessage = "Error addind Client"; }
+        }
+        ShowLogin();
+        await LoadClients(); 
+
+    }
+
+
+}

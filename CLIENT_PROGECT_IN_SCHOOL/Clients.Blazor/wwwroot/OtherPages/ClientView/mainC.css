@@ -1,0 +1,242 @@
+﻿/* Import Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;700&display=swap');
+body {
+    background-image: url('../../images/Headers/header7.jpg'); /*4,6,7,8*/
+    background-size: cover; /* Ensure the image covers the entire viewport */
+    background-position: center; /* Center the image */
+    background-repeat: no-repeat; /* Prevent tiling */
+    background-attachment: fixed; /* Keep the background fixed while scrolling */
+}
+
+a {
+    text-decoration: none;
+}
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    text-decoration: none;
+}
+
+/*########################################################################*/
+/*########################################################################*/
+/* Start Navbar: */
+
+/* Main Navbar Container */
+.navbar {
+    position: fixed;
+    width: 100%;
+    top: 0;
+    left: 0;
+    padding: 10px 30px;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.4); /* Transparent background */
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2); 
+}
+
+/* Navbar Links in a Row */
+.navbar-links {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    gap: 30px; /* Space between links */
+}
+
+.nav-link {
+    color: rgba(0, 0, 0, 0.3); 
+    font-size: 18px;
+    font-weight: 600; 
+    position: relative;
+    padding: 5px 15px;
+    text-transform: uppercase; 
+    letter-spacing: 1px; 
+    transition: all 0.3s ease-in-out;
+    border-radius: 20px;
+}
+    .nav-link:hover {
+        color: #e2c275; /* Gold tone for richness */
+        background: rgba(255, 255, 255, 0.1); /* Soft background highlight */
+        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3); /* Add soft shadow on hover */
+        transform: scale(1.1); /* Slight zoom for interactivity */
+    }
+    .nav-link.active {
+        color: #f8f3e3; 
+        background: rgba(255, 255, 255, 0.2); 
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4); 
+        border: 1px solid #e2c275; 
+    }
+
+.navbar-logo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.logo-image {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    transition: transform 2s ease, box-shadow 0.3s ease;
+}
+
+    .logo-image:hover {
+        transform: rotate(720deg);
+        box-shadow: 0 6px 12px rgba(255, 255, 255, 0.3);
+    }
+
+.logo-text {
+    font-size: 1.5rem;
+    color: #fff;
+    font-weight: bold;
+}
+
+/* Ensure logo stays above overlay */
+.logo-text,
+.logo-image,
+.navbar-logo {
+    position: relative;
+    z-index: 2;
+}
+
+/* End  Navbar*/
+/*########################################################################*/
+/*########################################################################*/
+
+
+/*########################################################################*/
+/*########################################################################*/
+/* Start hero */
+
+.hero {
+    text-align: center;
+    background: rgba(0, 0, 0, 0.5);
+    color: white;
+    border-radius: 10px;
+    margin-top: 0px;
+    position: relative;
+    height: 100vh; /* Full viewport height */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 20px; 
+}
+
+.hero {
+    background-image: url('../../images/FrontHomes/frontHome7.jpg');
+    background-size: cover;
+    background-position: center top;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    background-position: center calc(50% - 4vh);
+}
+
+    .hero::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.6); /* Darker overlay */
+        z-index: 1;
+    }
+
+
+.hero-title {
+    font-size: 50px;
+    font-weight: 700;
+    color: white;
+    margin-bottom: 10px;
+}
+
+.hero-subtitle {
+    font-size: 20px;
+    font-weight: 500;
+    color: #f8f8f8;
+    margin-bottom: 20px;
+    max-width: 80%; 
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
+}
+
+.hero-title, .hero-subtitle, .hero-button {
+    position: relative;
+    z-index: 2; 
+}
+
+.hero-title, .hero-subtitle {
+    display: block;
+    word-wrap: break-word;
+    text-align: center;
+}
+
+.hero-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffcc00;
+    color: black;
+    text-decoration: none;
+    padding: 12px 24px;
+    border-radius: 5px;
+    font-size: 18px;
+    font-weight: 700;
+    transition: background-color 0.3s, transform 0.2s;
+    margin-top: 20px; 
+}
+
+    .hero-button i {
+        margin-right: 8px;
+    }
+
+    .hero-button:hover {
+        background: #e6b800;
+        color: #2a2222;
+    }
+
+/* End  hero*/
+/*########################################################################*/
+/*########################################################################*/
+
+/*########################################################################*/
+/*########################################################################*/
+/* Start Main Content: */
+
+.container {
+    margin: auto;
+    padding: 40px 0;
+    text-align: center;
+    margin-top: 50px;
+}
+
+.section-title {
+    font-size: 25pt;
+    font-weight: bold;
+    color: rgb(81, 255, 0, 0.80);
+    margin-bottom: 20px;
+}
+
+
+/* End Main Content: */
+/*########################################################################*/
+/*########################################################################*/
+
+/*########################################################################*/
+.logo-icon {
+    width: 24px;
+    height: 24px;
+    margin: 0 8px;
+}
+
+.brand-title a {
+    color: #e5945e;
+}
+/*########################################################################*/
+/*########################################################################*/
+

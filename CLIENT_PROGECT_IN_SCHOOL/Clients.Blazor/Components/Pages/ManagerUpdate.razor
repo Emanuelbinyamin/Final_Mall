@@ -1,0 +1,1565 @@
+﻿@page "/updateStores"
+@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@using System.ComponentModel.DataAnnotations;
+@inject NavigationManager Navigation
+
+@inject UserStateService UserStateService
+@inject SessionStorageService SessionStorageService
+@inject FileService FileService
+
+@inject CategoryService CategoryService
+@inject StoreService StoreService
+@inject OrderService OrderService
+@inject MallService MallService
+@inject ManagerService ManagerService
+
+@using Components.Layout
+@layout ManagerLayout
+
+
+<title>Manager - Update</title>
+
+<link href="mainpagecss/filter.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<link href="otherpages/mallMap.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<link href="otherpages/managerview/updatestores.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+
+@********************* -> Start of the code's body <- ******************** *@
+
+@if (isLoading)
+{
+    <div class="royal-loading">
+        <div class="message">
+            Please wait while we prepare your experience...
+        </div>
+    </div>
+}
+else if (currentManager != null)
+{
+    @if (categories != null)
+    {
+        @if (isShowPageMessage)
+        {
+            <div class="backdrop">
+                <div class="confirmation-dialog">
+                    <h1 class="confirmation-text">@pageMessage</h1>
+                    <div class="button-group">
+                        <button class="confirm-button" @onclick="ClearMessage">Close</button>
+                    </div>
+                </div>
+            </div>
+        }
+        <!--
+        Start filter:
+        -->
+        @if (isFilterVisible)
+        {
+            <div class="filter-section">
+                <div class="filter-row">
+                    <label>Price:</label>
+                    <div>
+                        <span>Min</span>
+                        <input type="number" step="1" @bind="filterPriceMin" @oninput="OnFilterByPriceMinChanged" /><br />
+                        <span>Max</span>
+                        <input type="number" step="1" @bind="filterPriceMax" @oninput="OnFilterByPriceMaxChanged" />
+                    </div>
+                </div>
+
+                <hr />
+
+                <!-- Category Filter -->
+                <!-- Updated Category Filter section -->
+                <div class="filter-row">
+                    <label>Categories:</label>
+                    <div class="multi-category-filter">
+                        <div class="category-tags">
+                            @foreach (var catId in SelectedCategoryIds)
+                            {
+                                var category = categories.FirstOrDefault(c => c.Id == catId);
+                                if (category != null)
+                                {
+                                    <div class="category-tag">
+                                        @category.Name
+                                        <span class="remove-tag" @onclick="() => RemoveCategoryFilter(catId)">×</span>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <InputSelect @bind-Value="FilteredCategoryId"
+                                     @oninput="AddCategoryFilter"
+                                     class="filter-input"
+                                     disabled="@(SelectedCategoryIds.Count >= 3)">
+                            <option value="-1">@GetCategoryPrompt()</option>
+                            @if (categories != null)
+                            {
+                                @foreach (var category in categories.Where(c => !SelectedCategoryIds.Contains(c.Id)))
+                                {
+                                    <option value="@category.Id">@category.Name</option>
+                                }
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+                <hr />
+
+                <!-- Square Meter Filter -->
+                <div class="filter-row" title="Square Meter">
+                    <select @bind="selectedSquareMeterFilter" @oninput="OnFilterBySquareMeterChanged" class="filter-input">
+                        <option value="-1">- Square Meter -</option>
+                        <option value="10">10 m²</option>
+                        <option value="50">50 m²</option>
+                        <option value="200">200 m²</option>
+                        <option value="300">300 m²</option>
+                    </select>
+                </div>
+
+                <hr />
+
+                <!-- Status Filter -->
+                <div class="filter-row" title="Status">
+                    <select @bind="selectedStatusFilter" @oninput="OnFilterByStatusChanged" class="filter-input">
+                        <option value="">- Status -</option>
+                        <option value="Available">Available</option>
+                        <option value="Rented">Rented</option>
+                    </select>
+                </div>
+
+                <hr />
+
+                <div class="filter-row centerIT">
+                    <div class="trash_can" @onclick="filter_ToClean"><b>🗑️RESET🗑️</b></div>
+                    @if (filteredStores != null)
+                    {
+                        <div class="client-count"><b>Number of Stores:</b> @filteredStores.Count</div>
+                    }
+                </div>
+            </div>
+
+            <button class="toggle-button hide-button" @onclick="HideFilter"></button>
+        }
+        else
+        {
+            <button class="toggle-button show-button" @onclick="ShowFilter"></button>
+        }
+        <!--
+        End filter.
+        -->
+        <!-- Start content & action the Mall.  -->
+        @if (stores != null && Mall != null)
+        {
+            <div class="floor-container">
+                @if (currentFloorIndex < 0)
+                {
+                    @* Define a list of parking area configurations *@
+
+                    var parkingAreas = new[]
+                    {
+    new { Style = "bottom: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+    new { Style = "top: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+    new { Style = "top: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+    new { Style = "bottom: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+    new { Style = "top: 5%; right: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+    new { Style = "bottom: 5%; right: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+    new { Style = "top: 25%; right: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+    new { Style = "bottom: 25%; right: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+    new { Style = "top: 5%; left: 40%; width:20%;", Spots = 6,Icon = "images/icons/parkingHere.png", ExtraStyle = "width:17%;" },
+    new { Style = "bottom: 5%; left: 40%; width:20%;", Spots = 6,Icon = "images/icons/parkingHere.png", ExtraStyle = "width:17%;" },
+    new { Style = "top: 25%; left: 25%;  width:50%;", Spots = 15, Icon = "images/icons/parkingHere.png", ExtraStyle = "width:6%;" },
+    new { Style = "bottom: 25%; left: 25%;  width:50%;", Spots = 15, Icon = "images/icons/parkingHere.png", ExtraStyle = "width:6%;" },
+    };
+
+
+
+                    @* Loop through each parking area configuration *@
+                    @foreach (var area in parkingAreas)
+                    {
+                        <div class="parking-area" style="@area.Style">
+                            <img src="@area.Icon" class="parking-icon">
+                            <div class="parking-spots">
+                                @for (int i = 0; i < area.Spots; i++)
+                                {
+                                    <div class="parking-space" style="left:@(i * 0.5)%;@(area.ExtraStyle)">
+                                        <img src="images/icons/parking.png" />
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    <div class="road"></div> <!-- Add this div for the road -->
+                }
+
+                @if (currentFloorIndex == 0)
+                {
+                    @for (int j = 1; j <= 61; j++)
+                    {
+                        Store store = stores.FirstOrDefault(s => s.FloorNumber == currentFloorIndex && s.StoreIn_AFloor_num == j);
+                        if (store != null)
+                        {
+                            string positionStyle = j switch
+                            {
+                                // Regular stores
+                                1 => "top: 4.6%; left: -2%;transform: rotate(90deg);",
+                                int n when (n >= 2 && n <= 6) => $"top: 0%; left: {3.3 + 7.3 * (n - 2)}%;",
+                                int n when (n >= 7 && n <= 11) => $"top: 0%; right: {38.7 - 7.3 * (n - 7)}%;",
+                                12 => "top: 14%; right: -2%;transform: rotate(90deg);",
+                                13 => "top: 34%; right: -2%;transform: rotate(90deg);",
+                                int n when (n >= 14 && n <= 23) => $"top: 50%; right: {0 + 7.3 * (n - 14)}%;",
+                                int n when (n >= 24 && n <= 33) => $"top: 57.3%; right: {0 + 7.3 * (n - 24)}%;",
+                                34 => "bottom:0%; right: 0%;",
+                                int n when (n >= 35 && n <= 41) => $"bottom: 0%; right: {21 + 7.3 * (n - 35)}%;",
+
+                                // Large stores
+                                42 => "bottom:0%; left: 0%;",
+                                43 => "top: 15.00%; right: 10%;",
+
+                                // Kiosks
+                                int n when (n >= 44 && n <= 47) => $"top: 22.2%; left: {42 + 8.13 * (n - 44)}%;",
+                                int n when (n >= 48 && n <= 51) => $"top: 29.7%; left: {42 + 8.13 * (n - 48)}%;",
+                                int n when (n >= 52 && n <= 55) => $"bottom: 24.5%; left: {42 + 8.13 * (n - 52)}%;",
+                                int n when (n >= 56 && n <= 59) => $"bottom: 17%; left: {42 + 8.13 * (n - 56)}%;",
+                                int n when (n >= 60 && n <= 61) => $"bottom:{15 + 20 * (n - 60)}%; left: 14.5%;transform: rotate(90deg);",
+                                _ => ""
+                            };
+
+                            // Render the store based on its type
+                            if (j <= 41)
+                            {
+                                <div title="Regular Store" class="regular-store @GetStoreClasses(store)" style="@positionStyle" @onclick="()=>OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                            }
+                            else if (j == 42 || j == 43)
+                            {
+                                <div title="Large Store" class="large-store @GetStoreClasses(store)" style="@positionStyle" @onclick="()=>OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                            }
+                            else
+                            {
+                                <div title="Stand" class="stand @GetStoreClasses(store)" style="@positionStyle" @onclick="()=>OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                            }
+                        }
+                        <!-- 4 Entrances -->
+                        <div title="Entrance" class="entrance" style="top: 40%; left: -3.7%;transform: rotate(90deg);">E1</div>
+                        <div title="Entrance" class="entrance" style="top: 0%; right: 0%;">E2</div>
+                        <div title="Entrance" class="entrance" style="bottom: 20%; right: -3.7%;transform: rotate(90deg);">E3</div>
+                        <div title="Entrance" class="entrance" style="bottom: 0%; left: 13%;">E4</div>
+                    }
+                    <!-- 4 Entrances -->
+                    <div title="Entrance" class="entrance" style="top: 40%; left: -3.7%;transform: rotate(90deg);">E1</div>
+                    <div title="Entrance" class="entrance" style="top: 0%; right: 0%;">E2</div>
+                    <div title="Entrance" class="entrance" style="bottom: 20%; right: -3.7%;transform: rotate(90deg);">E3</div>
+                    <div title="Entrance" class="entrance" style="bottom: 0%; left: 13%;">E4</div>
+
+                }
+
+                @if (currentFloorIndex >= 1 && currentFloorIndex <= Mall.NumberOfFloors - 1)
+                {
+                    @for (int j = 1; j <= 71; j++)
+                    {
+                        Store store = stores.FirstOrDefault(s => s.FloorNumber == currentFloorIndex && s.StoreIn_AFloor_num == j);
+                        if (store != null)
+                        {
+                            string positionStyle = j switch
+                            {
+                                // Regular Stores
+                                int n when (n >= 1 && n <= 4) => $"top: 0%; left: {10.6 + 7.3 * (n - 1)}%;",
+                                int n when (n >= 5 && n <= 10) => $"top: 0%; right: {36.7 - 7.3 * (n - 5)}%;",
+                                11 => "top: 14%; right: -2%;transform: rotate(90deg);",
+                                12 => "top: 34%; right: -2%;transform: rotate(90deg);",
+                                13 => "top: 74%; right: -2%;transform: rotate(90deg);",
+                                14 => "top: 36%; left: -2%;transform: rotate(90deg);",
+                                15 => "top: 56%; left: -2%;transform: rotate(90deg);",
+                                int n when (n >= 16 && n <= 25) => $"top: 50%; right: {7.3 * (n - 16)}%;",
+                                int n when (n >= 26 && n <= 35) => $"top: 57.3%; right: {7.3 * (n - 26)}%;",
+                                int n when (n >= 36 && n <= 44) => $"bottom: 0%; right: {21 + 7.3 * (n - 36)}%;",
+                                45 => "bottom: 0%; right: 0%;",
+                                // Large Stores
+                                46 => "bottom: 0%; left: 0%;",
+                                47 => "top: 15%; right: 10%;",
+                                48 => "top: 0%; left: 0%;",
+
+                                // Kiosks
+                                int n when (n >= 49 && n <= 52) => $"top: 22.2%; left: {42 + 8.13 * (n - 49)}%;",
+                                int n when (n >= 53 && n <= 56) => $"top: 29.7%; left: {42 + 8.13 * (n - 53)}%;",
+                                int n when (n >= 57 && n <= 60) => $"bottom: 24.5%; left: {42 + 8.13 * (n - 57)}%;",
+                                int n when (n >= 61 && n <= 64) => $"bottom: 17%; left: {42 + 8.13 * (n - 61)}%;",
+                                65 => "bottom: 24.5%; left: 30%;",
+                                66 => "bottom: 24.5%; left: 21.87%;",
+                                67 => "bottom: 17%; left: 30%;",
+                                68 => "bottom: 17%; left: 21.87%;",
+                                69 => "bottom: 43%; left: 17%;",
+                                70 => "bottom: 35.5%; left: 8.87%;",
+                                71 => "bottom: 43%; left: 8.87%;",
+                                _ => ""
+                            };
+
+                            if (j <= 45)
+                            {
+                                <div class="regular-store @GetStoreClasses(store)" style="@positionStyle" @onclick="() => OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                            }
+                            else if (j <= 48)
+                            {
+                                <div class="large-store @GetStoreClasses(store)" style="@positionStyle" @onclick="() => OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                            }
+                            else
+                            {
+                                <div class="stand @GetStoreClasses(store)" style="@positionStyle" @onclick="() => OpenStoreModal(store)">@GetCurrentRenterName(store)</div>
+                            }
+                        }
+                    }
+                }
+
+                @if (currentFloorIndex == Mall.NumberOfFloors)
+                {
+                    @if (Mall.HasGym)
+                    {
+                        Store gym = stores.FirstOrDefault(s => s.FloorNumber == currentFloorIndex && s.StoreIn_AFloor_num == 1);
+                        <div class="gym-container">
+                            <img class="gym-arm-left" src="images/icons/gymarmleft1.png" />
+                            <div title="Gym" class="gym @GetStoreClasses(gym)" @onclick="()=>OpenStoreModal(gym)"><img src="images/icons/gymstore.png" /></div>
+                            <img class="gym-arm-right" src="images/icons/gymarmright1.png" />
+                        </div>
+                    }
+
+                    @* Define a list of parking area configurations *@
+
+                    var parkingAreas = new[]
+                    {
+    new { Style = "bottom: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+    new { Style = "top: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+    new { Style = "bottom: 5%; left: 39%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+    new { Style = "top: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+    new { Style = "bottom: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" }
+    };
+
+
+                    @* Loop through each parking area configuration *@
+                    @foreach (var area in parkingAreas)
+                    {
+                        <div class="parking-area" style="@area.Style">
+                            <img src="@area.Icon" class="parking-icon">
+                            <div class="parking-spots">
+                                @for (int i = 0; i < area.Spots; i++)
+                                {
+                                    <div class="parking-space" style="left:@(i * 0.5)%;@(area.ExtraStyle)">
+                                        <img src="images/icons/parking.png" />
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    <!-- Maintenance Systems -->
+                    <div class="maintenance-unit hvac" style="top: 5%; right: 2%;">
+                        <img src="images/icons/hvac-system.png" class="hvac-icon">
+                        <div class="airflow"></div>
+                    </div>
+
+                    <div class="maintenance-unit hvac" style="bottom: 10%; right: 2%;">
+                        <img src="images/icons/hvac-system.png" class="hvac-icon">
+                        <div class="airflow"></div>
+                    </div>
+
+                    <div class="maintenance-unit electrical" style="bottom: 30%; right: 2%;">
+                        <img src="images/icons/solar-panel.png" class="electrical-icon">
+                    </div>
+
+                    <div class="maintenance-unit electrical" style="top: 5%; right: 10%;">
+                        <img src="images/icons/solar-panel.png" class="electrical-icon">
+                    </div>
+
+                    <div class="maintenance-unit electrical" style="top: 5%; right: 18%;">
+                        <img src="images/icons/satellite-dish.png" class="electrical-icon">
+                    </div>
+
+                    <div class="maintenance-unit electrical" style="bottom: 52%; right: 2%;">
+                        <img src="images/icons/distribution-board.png" class="electrical-icon">
+                    </div>
+                }
+
+
+
+                <!--always: ####################################################################################### -->
+                <!-- 2 Moving Stairs -->
+                @if (currentFloorIndex >= 0 && currentFloorIndex <= Mall.NumberOfFloors - 1)
+                {
+                    <div title="Escaltor" class="moving-stairs" style="top: 20%; left: 15%; transform: rotate(180deg);"><img src="images/icons/escalator2.png" /></div>
+                    <div title="Escaltor" class="moving-stairs" style="bottom: 13.5%; right: 10%;"><img src="images/icons/escalator2.png" /></div>
+                    <div class="floor-navigation-container">
+                        @if (ShowUpNavigation())
+                        {
+                            <button class="floor-nav-button up" @onclick="() => ChangeFloor(1)">
+                                +@GetFilteredCountForFloor(currentFloorIndex + 1)
+                            </button>
+                        }
+
+                        @if (ShowDownNavigation())
+                        {
+                            <button class="floor-nav-button down" @onclick="() => ChangeFloor(-1)">
+                                +@GetFilteredCountForFloor(currentFloorIndex - 1)
+                            </button>
+                        }
+                    </div>
+                    <div title="Elevator" class="elevator" style="top: 0%; left: 40.5%;transform: rotate(180deg); "><img src="images/icons/elevator.png" /></div>
+                    <div title="Elevator" class="elevator" style="bottom: 0%; right: 7.5%;"><img src="images/icons/elevator.png" /></div>
+
+                    <!-- 2 Restrooms -->
+                    <div title="Restroom" class="restroom" style="top: 0%; left: 45%;transform: rotate(180deg);"><img src="images/icons/toilet.png" /></div>
+                    <div title="Restroom" class="restroom" style="bottom: 0%; right: 12%;"><img src="images/icons/toilet.png" /></div>
+
+                    <!-- 2 Staircases -->
+                    <div title="StairCase" class="staircase" style="top: 0%; left: 49.5%;transform: rotate(180deg);"><img src="images/icons/staircase.png" /></div>
+                    <div title="StairCase" class="staircase" style="bottom: 0%; right: 16.5%;"><img src="images/icons/staircase.png" /></div>
+                }
+
+                <!-- ####################################################################################### -->
+                <!-- ####################################################################################### -->
+            </div>
+        }
+        else
+        {
+            <div class="royal-loading">
+                <div class="message">
+                    Please wait while we prepare your experience...
+                </div>
+            </div>
+        }
+
+
+        <!-- Store Modal -->
+        <div class="store-and-category-container">
+            <!-- Store Form/Modal Section -->
+            @if (showStoreModal && selectedStore != null)
+            {
+                <div class="luxury-modal-overlay" @onclick="CloseStoreModal">
+                    <div class="luxury-modal-content" @onclick:stopPropagation>
+                        @if (currentFloorIndex >= 0)
+                        {
+                            <button type="button" class="modal-close-btn" @onclick="CloseStoreModal">&times;</button>
+                        }
+                        <EditForm Model="editStore" OnValidSubmit="SaveEditStore">
+                            <DataAnnotationsValidator />
+                            @if (editStore.Id == 0)
+                            {
+                                if (currentFloorIndex >= 0)
+                                {
+                                    <!-- Store Presentation (Read-Only) -->
+                                    <div class="store-presentation-container">
+                                        <div class="store-info-details">
+                                            <p><b>ID:</b> @selectedStore.Id</p>
+                                            <p><b>Price Per Day:</b> @selectedStore.Price.ToString("C")</p>
+                                            <p><b>Floor Number:</b> @selectedStore.FloorNumber</p>
+                                            <p><b>Store Number on Floor:</b> @selectedStore.StoreIn_AFloor_num</p>
+                                            <p><b>Square Meter:</b> @selectedStore.SquareMeter</p>
+                                            <p>
+                                                <b>Categories:</b>
+                                                @selectedStore.Category1?.Name
+                                                @(!string.IsNullOrEmpty(selectedStore.Category2?.Name) ? ", " + selectedStore.Category2.Name : "")
+                                                @(!string.IsNullOrEmpty(selectedStore.Category3?.Name) ? ", " + selectedStore.Category3.Name : "")
+                                            </p>
+                                            <p><b>Description:</b> @(string.IsNullOrEmpty(selectedStore.Description) ? "_" : selectedStore.Description)</p>
+                                        </div>
+                                        <div class="store-image-container">
+                                            <img src="@($"{CurFolder4Display}/{selectedStore.Picture}")" alt="Luxury Store Preview" />
+                                        </div>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="store-edit-form">
+
+                                    <label>Store Price Per Day:</label>
+                                    <InputNumber @bind-Value="editStore.Price" placeholder="Price" class="store-form-control" />
+
+                                    <div class="store-gallery">
+                                        <InputFile OnChange="HandleSelectedFile" accept="image/*" />
+                                        <img src="@($"{CurFolder4Display}/{editStore.Picture}")" alt="Current Store Image" />
+                                    </div>
+
+                                    <!-- Category Selector -->
+                                    <div class="filter-row">
+                                        <label>Store Categories:</label>
+                                        <div class="multi-category-filter">
+                                            <div class="category-tags">
+                                                @foreach (var catId in SelectedStoreCategoryIds)
+                                                {
+                                                    var category = categories.FirstOrDefault(c => c.Id == catId);
+                                                    if (category != null)
+                                                    {
+                                                        <div class="category-tag">
+                                                            @category.Name
+                                                            <span class="remove-tag" @onclick="() => RemoveStoreCategory(catId)">×</span>
+                                                        </div>
+                                                    }
+                                                }
+                                            </div>
+                                            <InputSelect @bind-Value="FilteredStoreCategoryId"
+                                                         @oninput="AddStoreCategory"
+                                                         class="filter-input"
+                                                         disabled="@(SelectedStoreCategoryIds.Count >= 3)"
+                                                         @key="@SelectedStoreCategoryIds.Count">
+                                                <option value="-1">@GetStoreCategoryPrompt()</option>
+                                                @if (categories != null)
+                                                {
+                                                    @foreach (var category in categories.Where(c => !SelectedStoreCategoryIds.Contains(c.Id)))
+                                                    {
+                                                        <option value="@category.Id">@category.Name</option>
+                                                    }
+                                                }
+                                            </InputSelect>
+                                        </div>
+                                    </div>
+
+                                    <ValidationSummary />
+                                    <div class="validation-alerts">
+                                        <ul class="validation-message-list">
+                                            @for (int i = 0; i < moreValidations.Count; i++)
+                                            {
+                                                <li class="validation-message">@moreValidations[i]</li>
+                                            }
+                                        </ul>
+                                    </div>
+                                </div>
+
+                            }
+
+                            <!-- Navigation + Action Buttons -->
+                            <div class="store-nav-actions @(currentFloorIndex < 0 ? "parking-floor" : "")">
+                                <!-- Floor Nav (Left) -->
+                                <div class="nav-section floor-nav">
+                                    <button type="button"
+                                            @onclick="() => ChangeFloor(-1)"
+                                            disabled="@(currentFloorIndex <= -Mall.NumberOfParkingFloors)"
+                                            class="nav-command-btn btn-floor">
+                                        <i class="fa fa-arrow-left"></i>
+                                    </button>
+
+                                    <div class="floor-display">
+                                        <span class="floor-text">
+                                            @(currentFloorIndex < 0
+                                                ? $"Parking {Math.Abs(currentFloorIndex)}"
+                                                : currentFloorIndex == Mall.NumberOfFloors
+                                                ? "Roof"
+                                                : $"Floor {currentFloorIndex}")
+                                        </span>
+                                        @if (currentFloorIndex < Mall.NumberOfFloors)
+                                        {
+                                            <span class="next-floor-count">
+                                                , Next floor Filtered: @GetFilteredCountForFloor(currentFloorIndex + 1)
+                                            </span>
+                                        }
+                                    </div>
+
+                                    <button type="button"
+                                            @onclick="() => ChangeFloor(1)"
+                                            disabled="@(currentFloorIndex >= Mall.NumberOfFloors)"
+                                            class="nav-command-btn btn-floor">
+                                        <i class="fa fa-arrow-right"></i>
+                                    </button>
+                                </div>
+
+                                @if (currentFloorIndex >= 0)
+                                {
+                                    <!-- Store Nav (Middle) -->
+                                    <div class="nav-section store-nav">
+                                        <button type="button" class="nav-command-btn btn-store" @onclick="ShowPreviousStore">
+                                            <i class="fa fa-chevron-left"></i>
+                                        </button>
+                                        <span class="store-label">Store @selectedStore.StoreIn_AFloor_num</span>
+                                        <button type="button" class="nav-command-btn btn-store" @onclick="ShowNextStore">
+                                            <i class="fa fa-chevron-right"></i>
+                                        </button>
+                                    </div>
+
+                                    <!-- Action Buttons -->
+                                    <div class="nav-section actions-nav">
+                                        @if (editStore.Id == 0)
+                                        {
+                                            <button type="button" class="nav-command-btn btn-edit"
+                                                    @onclick="() => EditStore(selectedStore)">
+                                                Edit <i class="fa fa-pencil"></i>
+                                            </button>
+                                        }
+                                        else if (editStore.Id > 0)
+                                        {
+                                            <button type="submit" class="nav-command-btn btn-save">
+                                                Save <i class="fa fa-check"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </EditForm>
+
+                    </div>
+                </div>
+                <!-- UI Modifications in the Modal -->
+                <div class="rental-info-container">
+                    @if (currentRental != null)
+                    {
+                        <div class="confirmed-rental">
+                            <h3>Current Rental</h3>
+                            <button @onclick="() => NavigateToRentsWithStore(selectedStore.Id)" class="more-details-btn">
+                                <i class="fas fa-ellipsis-h"></i>
+                            </button>
+                            <p><b>Client:</b> @currentRental.Client.Name</p>
+                            <p><b>Start Date:</b> @currentRental.RentalStartDate.ToString("dd/MM/yyyy")</p>
+                            <p><b>End Date:</b> @currentRental.RentalEndDate.ToString("dd/MM/yyyy")</p>
+                            @{
+                                var today = DateTime.Today;
+                                var daysRemaining = (currentRental.RentalEndDate - today).Days;
+                                string remainingText;
+                                string colorClass;
+                                if (currentRental.RentalEndDate < today)
+                                {
+                                    remainingText = "Ended";
+                                    colorClass = "ended";
+                                }
+                                else
+                                {
+                                    remainingText = $"{daysRemaining} days remaining";
+                                    if (daysRemaining <= 30)
+                                    {
+                                        colorClass = "critical";
+                                    }
+                                    else if (daysRemaining <= 60)
+                                    {
+                                        colorClass = "warning";
+                                    }
+                                    else
+                                    {
+                                        colorClass = "normal";
+                                    }
+                                }
+                            }
+                            <p><b>Status:</b> <span class="@colorClass">@remainingText</span></p>
+                        </div>
+                    }
+                    @if (futureRentals.Any())
+                    {
+                        <div class="future-rentals">
+                            <h3>Future Confirmed Rentals</h3>
+                            <p>There are @futureRentals.Count future confirmed rentals.</p>
+                            <p>Next rental starts on @futureRentals.First().RentalStartDate.ToString("dd/MM/yyyy") by @futureRentals.First().Client.Name</p>
+                            <button @onclick="() => NavigateToRentsWithStore(selectedStore.Id)" class="more-details-btn">
+                                <i class="fas fa-ellipsis-h"></i>
+                            </button>
+                        </div>
+                    }
+                    @if (pendingRequests.Any())
+                    {
+                        <div class="pending-requests">
+                            <h3>Pending Rental Requests</h3>
+                            <button @onclick="() => NavigateToRentsWithStore(selectedStore.Id)" class="more-details-btn">
+                                <i class="fas fa-ellipsis-h"></i>
+                            </button>
+                            @foreach (var request in pendingRequests)
+                            {
+                                <div class="request-item">
+                                    <button class="@(selectedOrderId == request.Id ? "selected" : "")" @onclick="() => ToggleSelection(request.Id)">Select</button>
+                                    <span>@request.Client.Name</span>
+                                    <span>@((request.RentalEndDate - request.RentalStartDate).Days) days</span>
+                                </div>
+                            }
+                            @if (selectedOrderId.HasValue)
+                            {
+                                <div class="button-group">
+                                    <button @onclick="ConfirmSelectedOrder" class="nav-command-btn btn-save">Confirm Selection</button>
+                                    <button @onclick="CancelSelection" class="nav-command-btn btn-cancel">Cancel</button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+
+            }
+
+            @* Show Category Section only when editing *@
+            @if (editStore.Id != 0)
+            {
+                <div class="category-section">
+
+
+                    <div class="edit-category">
+                        <EditForm Model="editCategory" OnValidSubmit="SaveCategory">
+                            <DataAnnotationsValidator />
+                            <InputSelect @bind-Value="selectedCategoryId" class="city-name-options">
+                                <option value="-1" disabled selected>Select a category</option>
+                                @if (categories != null)
+                                {
+                                    @foreach (var category in categories)
+                                    {
+                                        <option @onclick="()=>EditCategory(category)" value="@category.Id">ID: @category.Id, Name: @category.Name</option>
+                                    }
+                                }
+                            </InputSelect>
+                            @foreach (var category in categories) if (category.Id == selectedCategoryId) editCategory = category;
+
+                            <div class="inputCategory-name-form">
+                                <label>Category:</label>
+                                <InputText @bind-Value="editCategory.Name" class="inputCategory-name" />
+                            </div>
+
+                            <ValidationSummary />
+                            <ul class="validation-message-list">
+                                @for (int i = 0; i < moreValidations.Count; i++)
+                                {
+                                    <li class="validation-message">@moreValidations[i]</li>
+                                }
+                            </ul>
+                            <div class="buttons-container">
+                                <button type="submit" class="submit-Btn">
+                                    @(
+                                        IsCategoryEditMode ? "Edit Category" : "Add New Category")
+                                </button>
+                                <button type="button" @onclick="() => AskConfirmDeleteCategory(editCategory)"
+                                        class="delete-category"
+                                        disabled="@(selectedCategoryId <= 0)">
+                                    🗑️
+                                </button>
+                            </div>
+                        </EditForm>
+
+                    </div>
+
+                    @if (showConfirmDeleteCategory)
+                    {
+                        <div class="confirmation-dialog">
+                            <h1 class="confirmation-text">Are You Sure?</h1>
+                            <div class="button-group">
+                                <button class="confirm-button" @onclick="DeleteCategory">Yes</button>
+                                <button class="cancel-button" @onclick="CancelDeleteCategory">No</button>
+                            </div>
+                        </div>
+                    }
+
+                </div>
+            }
+        </div>
+    }
+}
+else
+{
+    <div class="backdrop">
+        <div class="confirmation-dialog">
+            <h1 class="confirmation-text">You Doesn't Exists</h1>
+            <div class="button-group">
+                <button class="confirm-button" @onclick='()=> Navigation.NavigateTo("/login")'>Log-In</button>
+            </div>
+        </div>
+    </div>
+}
+
+@********************* -> End the code's body <- ******************** *@
+
+@code {
+    //Category:
+
+    private Category editCategory = new Category();
+    private bool IsCategoryEditMode => selectedCategoryId > 0;
+    private int selectedCategoryId = -1;
+
+    private async void SaveCategory()
+    {
+        foreach (var category in categories)
+        {
+            if (category.Id == selectedCategoryId)
+            {
+                editCategory = category;
+            }
+        }
+        string categorySave = editCategory.Name;
+        if (!IsCategoryEditMode)
+        {
+            // Create new city
+            if (await CategoryService.Create(editCategory))
+            { isShowPageMessage = true; pageMessage = $"Category : {categorySave}, was added"; }
+            else
+            { isShowPageMessage = true; pageMessage = $"Error addind Category"; }
+        }
+        else
+        {
+            if (await CategoryService.Update(editCategory))
+            { isShowPageMessage = true; pageMessage = $"Category : {categorySave}, was Updated"; }
+            else
+            { isShowPageMessage = true; pageMessage = $"Error Updating Category"; }
+        }
+        selectedCategoryId = -1;
+        editCategory = new Category();
+        await SetDefaults();
+        await InvokeAsync(StateHasChanged);
+
+    }
+    private async void EditCategory(Category curCategory)
+    {
+        editCategory = new Category(
+            curCategory.Id = selectedCategoryId,
+            curCategory.Name
+        );
+        await InvokeAsync(StateHasChanged);
+    }
+    // delete :
+    private Category categoryToDelete = new Category();
+    private bool showConfirmDeleteCategory = false;
+    private bool IsCategoryInUse => stores?.Any(store =>
+        (store.Category1 != null && store.Category1.Id == categoryToDelete.Id) ||
+        (store.Category2 != null && store.Category2.Id == categoryToDelete.Id) ||
+        (store.Category3 != null && store.Category3.Id == categoryToDelete.Id)
+    ) ?? false;
+    // stores? - the question mark is used to check if the stores list is null or not before accessing it with "Any". if null - false - the false only for this..(beacase the ant returns the true/false)!
+    // Any - check if any store has the category in use.
+    private void AskConfirmDeleteCategory(Category curCategory)
+    {
+        categoryToDelete = curCategory;
+        if (categoryToDelete.Name == "")
+        {
+            isShowPageMessage = true; pageMessage = "Cannot delete - Nothing!..";
+            categoryToDelete = new Category();
+            selectedCategoryId = -1;
+        }
+        else
+        {
+            if (IsCategoryInUse)
+            {
+                isShowPageMessage = true; pageMessage = "Cannot delete (the city is related to a client)";
+                categoryToDelete = new Category();
+                selectedCategoryId = -1;
+            }
+            else
+            {
+                showConfirmDeleteCategory = true;
+            }
+        }
+
+    }
+    private void CancelDeleteCategory()
+    {
+        categoryToDelete = new Category();
+        showConfirmDeleteCategory = false;
+    }
+    private async Task DeleteCategory()
+    {
+        string categoryDeleteing = categoryToDelete.Name;
+        if (await CategoryService.Delete(selectedCategoryId))
+        { isShowPageMessage = true; pageMessage = $"Category:{categoryDeleteing}, was Deleted"; }
+        else
+        { isShowPageMessage = true; pageMessage = $"Error Deleting Category: {categoryDeleteing}."; }
+
+        categoryToDelete = new Category();
+        showConfirmDeleteCategory = false;
+        await SetDefaults();
+        selectedCategoryId = -1;
+        editCategory = new Category();
+        await InvokeAsync(StateHasChanged);
+    }
+}
+
+
+@code {
+    private bool isLoading = true;
+    private List<Order>? orders;
+    private List<Category>? categories;
+    private List<Store>? stores;
+    private List<Store>? filteredStores;
+    private List<int> SelectedStoreCategoryIds = new List<int>(); // list for multiple selection
+    private Store editStore = new Store();
+    private int FilteredStoreCategoryId = -1;
+    private string saveORedit = "Enter the Store!";
+    private bool isHighlightedStoreCompleted = false;
+    private int? highlightedStoreId;
+
+    private Manager currentManager;
+    private List<string> moreValidations = new List<string>();
+
+    private List<Order> pendingRequests = new List<Order>();
+    private Order confirmedOrder;
+    private int? selectedOrderId;
+    private Order currentRental;
+    private List<Order> futureRentals;
+
+    protected async Task SetDefaults()
+    {
+        Malls = await MallService.Read();
+        Mall = Malls.LastOrDefault();
+        stores = await StoreService.Read();
+        categories = await CategoryService.Read();
+        orders = await OrderService.Read();
+        moreValidations = new List<string>();
+    }
+
+    private void ClearForm()
+    {
+        editStore = new Store();
+        selectedCategoryId = -1;
+        SelectedStoreCategoryIds.Clear();
+        FilteredCategoryId = -1;
+        FilteredStoreCategoryId = -1;
+        CancelSelection();
+    }
+
+
+    private bool isShowPageMessage = false;
+    private string pageMessage = "";
+    private void ClearMessage()
+    {
+        isShowPageMessage = false;
+        pageMessage = "";
+    }
+    private string GetCurrentRenterName(Store store)
+    {
+        if (orders == null)
+            return "Available";
+
+        var currentDate = DateTime.Today;
+        var activeRental = orders
+            .Where(os => os.Store.Id == store.Id
+                      && os.Confirmed == true
+                      && os.RentalStartDate <= currentDate
+                      && os.RentalEndDate >= currentDate)
+            .OrderBy(os => os.RentalStartDate)
+            .FirstOrDefault();
+
+        return activeRental != null ? activeRental.Client.Name : "Available";
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        await SetDefaults();
+    }
+    private string welcomeMessage = "";
+    private string Email = "";
+    private async Task Logout()
+    {
+        UserStateService.Email = null;
+        UserStateService.Role = null;
+        await SessionStorageService.RemoveItemAsync("userEmail");
+        await SessionStorageService.RemoveItemAsync("userRole");
+        StateHasChanged();
+        Navigation.NavigateTo("/", true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Restore user state from session storage if not already set
+            if (!UserStateService.IsLoggedIn)
+            {
+                var email = await SessionStorageService.GetItemAsync("userEmail");
+                var roleString = await SessionStorageService.GetItemAsync("userRole");
+
+                if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(roleString) && Enum.TryParse<UserRole>(roleString, out var role))
+                {
+                    UserStateService.Email = email;
+                    UserStateService.Role = role;
+                }
+            }
+
+            // Check if the user is a manager and apply store highlighting
+            if (UserStateService.IsLoggedIn && UserStateService.Role == UserRole.Manager)
+            {
+                currentManager = await ManagerService.GetByEmail(UserStateService.Email);
+                if (currentManager != null)
+                {
+                    Email = currentManager.Email;
+                    welcomeMessage = $"Hey {currentManager.Name}, From";
+
+                    // Highlight store if a store ID is stored in session storage
+                    var storedStoreId = await SessionStorageService.GetItemAsync("highlightedStoreId");
+                    if (int.TryParse(storedStoreId, out int storeId))
+                    {
+                        highlightedStoreId = storeId;
+                        var highlightedStore = stores?.FirstOrDefault(s => s.Id == storeId);
+                        if (highlightedStore != null)
+                        {
+                            currentFloorIndex = highlightedStore.FloorNumber;
+                            currentStoreIndex = highlightedStore.StoreIn_AFloor_num;
+                            OpenStoreModal(highlightedStore); // Highlight by opening the modal
+                            isHighlightedStoreCompleted = true; // Mark first render as complete
+                        }
+                        // Optionally clear the store ID if it shouldn’t persist
+                        await SessionStorageService.RemoveItemAsync("highlightedStoreId");
+                    }
+                }
+            }
+            isLoading = false;  // Done checking, update the state
+            StateHasChanged(); // Refresh UI
+        }
+    }
+
+    private async Task LoadStores()
+    {
+        try
+        {
+            await SetDefaults();
+            ClearForm();
+            Filter();
+            if (selectedStore != null)
+            {
+                selectedStore = stores.FirstOrDefault(s => s.Id == selectedStore.Id);
+            }
+            OpenStoreModal(selectedStore);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            isShowPageMessage = true;
+            pageMessage = $"Error loading stores: {ex.Message}";
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+    private async void SaveEditStore()
+    {
+        moreValidations.Clear();
+
+        // Category validation
+        if (SelectedStoreCategoryIds.Count == 0)
+            moreValidations.Add("At least one category is required");
+
+        if (moreValidations.Any())
+        {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        // Update categories from selected IDs
+        editStore.Category1 = categories.FirstOrDefault(c => c.Id == SelectedStoreCategoryIds.ElementAtOrDefault(0));
+        editStore.Category2 = SelectedStoreCategoryIds.Count > 1 ?
+            categories.FirstOrDefault(c => c.Id == SelectedStoreCategoryIds[1]) : null;
+        editStore.Category3 = SelectedStoreCategoryIds.Count > 2 ?
+            categories.FirstOrDefault(c => c.Id == SelectedStoreCategoryIds[2]) : null;
+
+        if (await StoreService.Update(editStore))
+        { isShowPageMessage = true; pageMessage = "Store was Updated"; }
+        else
+        { isShowPageMessage = true; pageMessage = "Error Updating Store"; }
+
+
+
+        await LoadStores(); // Load stores after creating a new one
+    }
+
+    private async void EditStore(Store curStore)
+    {
+        saveORedit = "Edit";
+        // Initialize editStore with individual properties
+        editStore = new Store()
+            {
+                Id = curStore.Id,
+                Price = curStore.Price,
+                Picture = curStore.Picture,
+                FloorNumber = curStore.FloorNumber,
+                StoreIn_AFloor_num = curStore.StoreIn_AFloor_num,
+                SquareMeter = curStore.SquareMeter,
+                Category1 = curStore.Category1,
+                Category2 = curStore.Category2,
+                Category3 = curStore.Category3,
+                Description = curStore.Description,
+                status = curStore.status
+            };
+
+        SelectedStoreCategoryIds.Clear();
+
+        // Add existing categories if they exist
+        if (curStore.Category1 != null) SelectedStoreCategoryIds.Add(curStore.Category1.Id);
+        if (curStore.Category2 != null) SelectedStoreCategoryIds.Add(curStore.Category2.Id);
+        if (curStore.Category3 != null) SelectedStoreCategoryIds.Add(curStore.Category3.Id);
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // Category selection methods for store editing
+    private string GetStoreCategoryPrompt() => SelectedStoreCategoryIds.Count switch
+    {
+        0 => "Select categories (1-3)",
+        1 => "Select up to 2 more",
+        2 => "Select 1 more",
+        3 => "Maximum 3 categories selected",  // Explicit case for 3 instead of using default
+        _ => "Maximum 3 categories selected"   // Fallback for any unexpected values
+    };
+
+    private void AddStoreCategory(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int selectedId) && selectedId != -1)
+        {
+            if (!SelectedStoreCategoryIds.Contains(selectedId) && SelectedStoreCategoryIds.Count < 3)
+            {
+                SelectedStoreCategoryIds.Add(selectedId);
+                FilteredStoreCategoryId = -1;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void RemoveStoreCategory(int catId)
+    {
+        SelectedStoreCategoryIds.Remove(catId);
+        StateHasChanged();
+    }
+
+}
+
+@code {
+    //Filter:
+    private int filterPriceMin = 0;
+    private int filterPriceMax = maxPRICE;
+    const int maxPRICE = 99999999;
+    private List<int> SelectedCategoryIds = new List<int>();
+    private int FilteredCategoryId = -1;
+    private int selectedSquareMeterFilter = -1;
+    private Store.Status? selectedStatusFilter = null;
+
+    public async void Filter()
+    {
+        if (!IsDefaultFilter)
+        {
+            filteredStores = new List<Store>();
+
+            foreach (Store store in stores)
+            {
+                if (ISFilterOk(store))
+                    filteredStores.Add(store);
+            }
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+
+    public bool ISFilterOk(Store store)
+    {
+        // Price filter
+        double storePrice = store.Price;
+        if (storePrice < filterPriceMin || storePrice > filterPriceMax)
+            return false;
+
+        if (SelectedCategoryIds.Any())
+        {
+            var storeCategories = new[] { store.Category1?.Id, store.Category2?.Id, store.Category3?.Id };
+            if (!storeCategories.Any(c => c.HasValue && SelectedCategoryIds.Contains(c.Value)))
+                return false;
+        }
+
+        // Square Meter filter
+        if (selectedSquareMeterFilter != -1 && store.SquareMeter != selectedSquareMeterFilter)
+            return false;
+
+        // Status filter
+        if (selectedStatusFilter != null && store.status != selectedStatusFilter)
+            return false;
+
+        return true;
+    }
+
+
+    private void OnFilterByPriceMinChanged(ChangeEventArgs e)
+    {
+        // Initialize filterPriceMin to 0
+        filterPriceMin = 0;
+
+        // Check if the input is not null or empty and if it can be parsed to an integer
+        if (!string.IsNullOrEmpty(e.Value?.ToString()) && int.TryParse(e.Value.ToString(), out int parsedValue))
+        {
+            filterPriceMin = parsedValue;
+
+            // Validate the range of filterPriceMin
+            if (filterPriceMin < 0)
+            {
+                filterPriceMin = 0; // Ensure filterPriceMin is at least 0
+            }
+            else if (filterPriceMin >= filterPriceMax)
+            {
+                filterPriceMin = filterPriceMax - 1; // Ensure filterPriceMin is less than filterPriceMax
+            }
+        }
+
+        // Call the Filter method after processing the input
+        Filter();
+    }
+
+    private void OnFilterByPriceMaxChanged(ChangeEventArgs e)
+    {
+        filterPriceMax = maxPRICE;
+
+        // Check if the input is not null or empty and if it can be parsed to an integer
+        if (!string.IsNullOrEmpty(e.Value?.ToString()) && int.TryParse(e.Value.ToString(), out int parsedValue))
+        {
+            filterPriceMax = parsedValue;
+
+            // Validate the range of filterPriceMax
+            if (filterPriceMax <= filterPriceMin)
+            {
+                filterPriceMax = filterPriceMin + 1; // Ensure filterPriceMax is at least filterPriceMin + 1
+            }
+            else if (filterPriceMax > maxPRICE)
+            {
+                filterPriceMax = maxPRICE; // Cap filterPriceMax at 120
+            }
+        }
+
+        // Call the Filter method after processing the input
+        Filter();
+    }
+
+    private string GetCategoryPrompt()
+    {
+        return SelectedCategoryIds.Count switch
+        {
+            0 => "Select up to 3 categories",
+            1 => "Select 2 more categories",
+            2 => "Select 1 more category",
+            _ => "Maximum 3 categories selected"
+        };
+    }
+    private void AddCategoryFilter(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int selectedId) && selectedId != -1)
+        {
+            if (!SelectedCategoryIds.Contains(selectedId) && SelectedCategoryIds.Count < 3)
+            {
+                SelectedCategoryIds.Add(selectedId);
+                FilteredCategoryId = -1;
+                Filter();
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void RemoveCategoryFilter(int catId)
+    {
+        SelectedCategoryIds.Remove(catId);
+        Filter();
+        StateHasChanged();
+    }
+
+
+    private void OnFilterBySquareMeterChanged(ChangeEventArgs e)
+    {
+        selectedSquareMeterFilter = int.Parse(e.Value.ToString());
+        Filter();
+    }
+
+    private void OnFilterByStatusChanged(ChangeEventArgs e)
+    {
+        selectedStatusFilter = Enum.Parse<Store.Status>(e.Value.ToString());
+        Filter();
+    }
+
+    // Update IsDefaultFilter
+    private bool IsDefaultFilter =>
+        filterPriceMin == 0 &&
+        filterPriceMax == maxPRICE &&
+        !SelectedCategoryIds.Any() &&
+        selectedSquareMeterFilter == -1 &&
+        selectedStatusFilter == null;
+
+    // Update filter reset
+    public void filter_ToClean()
+    {
+        filterPriceMin = 0;
+        filterPriceMax = maxPRICE;
+        SelectedCategoryIds.Clear();
+        StateHasChanged();
+        selectedSquareMeterFilter = -1;
+        selectedStatusFilter = null;
+        filteredStores = null;
+    }
+    private bool isFilterVisible = true;
+
+    public async void HideFilter()
+    {
+        isFilterVisible = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public async void ShowFilter()
+    {
+        isFilterVisible = true;
+        await InvokeAsync(StateHasChanged);
+    }
+    private int GetFilteredCountForFloor(int floorNumber)
+    {
+        var storesToCheck = filteredStores ?? stores;
+        return storesToCheck?.Count(s => s.FloorNumber == floorNumber) ?? 0;
+    }
+}
+
+@code {
+    //picture
+    public string CurFolder4Display => $"{FileService.Folder4Display}/Stores";
+    public async Task<bool> SaveFileAsync(IBrowserFile file, string? existingFileName = null)
+    {
+
+        try
+        {
+            // Call the file service to upload the file - returns the unique file name
+            string uniqueFileName = await FileService.SaveFileAsync(file, "Stores");
+            if (uniqueFileName == "") return false;
+            editStore.Picture = uniqueFileName;
+        }
+        catch (Exception ex)
+        {
+            // Handle any errors
+            pageMessage = $"Error uploading file: {ex.Message}";
+            isShowPageMessage = true;
+            return false;
+        }
+        return true;
+    }
+    private async Task HandleSelectedFile(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        //Validate the file type
+        if (!file.ContentType.StartsWith("image/"))
+        {
+            pageMessage = $"File must be an image";
+            isShowPageMessage = true;
+            return;
+        }
+        string curFile = editStore.Picture;// למקרה בו יש תמונה קודמת
+        if (file != null)
+            await SaveFileAsync(file, curFile);
+    }
+}
+@code {
+    private List<Mall> Malls { get; set; } = new();
+    private Mall Mall { get; set; } = new();
+
+    private bool showStoreModal = false;
+    private Store selectedStore = new Store();
+    private List<Store> currentFloorStores = new(); // all the stores on the floor that is currently being viewed
+    private int currentStoreIndex = -1;
+    private int currentFloorIndex = 0;
+
+    private void OpenStoreModal(Store store)
+    {
+        ClearForm();
+        if (store == null) return;
+        selectedStore = store;
+        currentFloorStores = stores?
+            .Where(s => s.FloorNumber == store.FloorNumber)
+            .OrderBy(s => s.StoreIn_AFloor_num)
+            .ToList() ?? new List<Store>();
+        currentStoreIndex = currentFloorStores.FindIndex(s => s.Id == store.Id);
+
+        var currentDate = DateTime.Today;
+        // Current rental: active now
+        currentRental = orders.FirstOrDefault(o => o.Store.Id == selectedStore.Id
+            && o.Confirmed == true
+            && o.RentalStartDate <= currentDate
+            && o.RentalEndDate >= currentDate);
+
+        // Future rentals: confirmed and starting later
+        futureRentals = orders.Where(o => o.Store.Id == selectedStore.Id
+            && o.Confirmed == true
+            && o.RentalStartDate > currentDate)
+            .OrderBy(o => o.RentalStartDate)
+            .ToList();
+
+        // Pending requests: not yet confirmed
+        pendingRequests = orders.Where(o => o.Store.Id == selectedStore.Id
+            && o.Confirmed == null)
+            .ToList();
+
+        showStoreModal = true;
+        if (isHighlightedStoreCompleted)
+        {
+            highlightedStoreId = null;
+        }
+    }
+
+
+    private void SelectOrder(int orderId)
+    {
+        selectedOrderId = orderId;
+    }
+    private void ToggleSelection(int orderId)
+    {
+        if (selectedOrderId == orderId)
+        {
+            selectedOrderId = null; // Deselect if already selected
+        }
+        else
+        {
+            selectedOrderId = orderId; // Select the new one
+        }
+        StateHasChanged();
+    }
+
+    private void CancelSelection()
+    {
+        selectedOrderId = null;
+        StateHasChanged();
+    }
+
+    private async Task ConfirmSelectedOrder()
+    {
+        try
+        {
+            if (selectedOrderId.HasValue)
+            {
+                var selectedOrder = orders.FirstOrDefault(o => o.Id == selectedOrderId);
+                if (selectedOrder != null)
+                {
+                    selectedOrder.Confirmed = true;
+                    await OrderService.Update(selectedOrder);
+                    var otherPendingOrders = orders.Where(o => o.Store.Id == selectedStore.Id && o.Confirmed == null && o.Id != selectedOrderId.Value).ToList();
+                    foreach (var order in otherPendingOrders)
+                    {
+                        order.Confirmed = false;
+                        await OrderService.Update(order);
+                    }
+                    isShowPageMessage = true;
+                    pageMessage = "Order confirmed successfully.";
+                    await InvokeAsync(StateHasChanged); // Ensure message appears
+                    await LoadStores();
+                    selectedOrderId = null;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            isShowPageMessage = true;
+            pageMessage = $"Error confirming order: {ex.Message}";
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+
+    private void CloseStoreModal()
+    {
+        showStoreModal = false;
+        selectedStore = null;
+        currentFloorStores.Clear();
+        currentStoreIndex = -1;
+        pendingRequests = new List<Order>();
+        confirmedOrder = null;
+        selectedOrderId = null;
+        ClearForm();
+    }
+
+
+    private void ShowPreviousStore()
+    {
+        if (currentFloorIndex == Mall.NumberOfFloors)
+        {
+            ChangeFloor(-1);
+        }
+        else if (currentFloorIndex == -Mall.NumberOfParkingFloors)
+        {
+            ChangeFloor(Mall.NumberOfFloors + Mall.NumberOfParkingFloors);
+        }
+        else
+        {
+            if (currentStoreIndex > 0)
+            {
+                currentStoreIndex--;
+                selectedStore = currentFloorStores[currentStoreIndex];
+            }
+            else
+            {
+                currentStoreIndex = currentFloorStores.Count - 1;
+                selectedStore = currentFloorStores[currentStoreIndex];
+            }
+        }
+        if (isHighlightedStoreCompleted)
+        {
+            highlightedStoreId = null;
+        }
+        ClearForm();
+    }
+
+
+    private void ShowNextStore()
+    {
+        if (currentFloorIndex == Mall.NumberOfFloors)
+        {
+            ChangeFloor(-currentFloorIndex - Mall.NumberOfParkingFloors);
+        }
+        else if (currentFloorIndex == -Mall.NumberOfParkingFloors)
+        {
+            ChangeFloor(1);
+        }
+        else
+        {
+            if (currentStoreIndex < currentFloorStores.Count - 1)
+            {
+                currentStoreIndex++;
+                selectedStore = currentFloorStores[currentStoreIndex];
+            }
+            else
+            {
+                currentStoreIndex = 0;
+                selectedStore = currentFloorStores[currentStoreIndex];
+            }
+        }
+        if (isHighlightedStoreCompleted)
+        {
+            highlightedStoreId = null;
+        }
+        ClearForm();
+
+
+    }
+    private void ChangeFloor(int direction)
+    {
+        var newFloor = currentFloorIndex + direction;
+        int lowerBound = -Mall.NumberOfParkingFloors;
+        int upperBound = Mall.NumberOfFloors;//including the roof floor.
+
+        if (newFloor >= lowerBound && newFloor <= upperBound)
+        {
+            currentFloorIndex = newFloor;
+        }
+        // Check for stores on the new floor and update the current store
+        var floorStores = stores?
+            .Where(s => s.FloorNumber == currentFloorIndex)
+            .OrderBy(s => s.StoreIn_AFloor_num)
+            .ToList();
+
+        if (floorStores != null && floorStores.Any())
+        {
+            currentFloorStores = floorStores;
+            selectedStore = currentFloorStores.First();
+            currentStoreIndex = 0;
+        }
+        if (isHighlightedStoreCompleted)
+        {
+            highlightedStoreId = null;
+        }
+        ClearForm();
+
+    }
+    private string GetStoreClasses(Store store)
+    {
+        var classes = new List<string>();
+
+        if (store == selectedStore)
+            classes.Add("current-store");
+
+        classes.Add($"status-{store.status.ToString().ToLower()}");
+
+        if (highlightedStoreId.HasValue && store.Id == highlightedStoreId.Value)
+        {
+            classes.Add("clietsToSeeItsStore");
+        }
+
+        if (!IsDefaultFilter && filteredStores != null && filteredStores.Contains(store))
+        {
+            classes.Add("filtered-store");
+        }
+
+        return string.Join(" ", classes);
+    }
+    private async Task NavigateToRentsWithStore(int storeId)
+    {
+
+        UserStateService.selectedStoreId = storeId; // Store the client ID
+        await SessionStorageService.SetItemAsync("selectedStoreIdForRents", storeId.ToString());
+        await Task.Delay(100);
+        Navigation.NavigateTo("/rents");
+    }
+    private bool ShowUpNavigation() => currentFloorIndex < Mall.NumberOfFloors;
+    private bool ShowDownNavigation() => currentFloorIndex > 0;
+
+}
+
+@********************* -> End code. <- ******************** *@
+

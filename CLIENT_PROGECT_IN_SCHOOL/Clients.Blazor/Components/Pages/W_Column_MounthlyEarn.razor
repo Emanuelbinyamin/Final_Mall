@@ -1,0 +1,226 @@
+﻿@page "/report/Column/{Year}"
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject OrderService OrderService
+@using System.Globalization
+
+<style>
+    /* Container for the entire report */
+    .report-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    /* Header styling */
+    .report-header {
+        text-align: center;
+        margin-bottom: 20px;
+    }
+
+        .report-header h3 {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+    /* Container for the chart with centering */
+    .chart-container {
+        background-color: #f9f9f9;
+        padding: 20px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        display: flex;
+        justify-content: center;
+    }
+
+    /* SVG chart styling */
+    .earnings-chart {
+        height: 750px;
+    }
+
+    /* Bar styling */
+    .bar {
+        fill: #5C7285;
+    }
+
+    /* Earnings labels above bars */
+    .bar-label {
+        font-size: 14px;
+        fill: #09122C;
+    }
+
+    .bar-current {
+        fill: #FF5733; /* Orange for the current month */
+    }
+
+    .bar-future {
+        fill: #33CFFF; /* Light blue for future months */
+    }
+    /* Month labels below bars */
+    .month-label {
+        font-size: 14px;
+        fill: #000;
+    }
+
+    /* Y-axis labels */
+    .axis-label {
+        font-size: 14px;
+        fill: #000;
+    }
+</style>
+
+@if (data != null)
+{
+    <div class="report-container">
+        <div class="report-header">
+            <h3>Manager's Earnings Bar Chart for @Year</h3>
+        </div>
+        <div class="chart-container">
+            <svg class="earnings-chart" width="@dynamicChartWidth" viewBox="0 0 @dynamicChartWidth @viewBoxHeight">
+                <!-- Y-axis line -->
+                <line x1="@chartPadding" y1="@labelSpace" x2="@chartPadding" y2="@chartHeight" stroke="black" stroke-width="1" />
+                <!-- Y-axis labels -->
+                @for (int i = 0; i <= 6; i++)
+                {
+                    double earnings = (i / 6.0) * maxEarnings;
+                    double y = chartHeight - (earnings * scaleFactor);
+                    <>
+                    <text x="@(chartPadding - 10)" y="@y" text-anchor="end" alignment-baseline="middle" class="axis-label">
+                        $@earnings.ToString("N0")
+                    </text></>
+                }
+                <!-- Bars and labels -->
+                @for (int i = 0; i < data.Count; i++)
+                {
+                    string label = data.ElementAt(i).Key;
+                    double value = data.ElementAt(i).Value;
+                    int x = chartPadding + i * (barWidth + barSpacing);
+                    double y = chartHeight - (value * scaleFactor);
+
+                    // Determine the month number (1-12) from the label (e.g., "Jan" -> 1)
+                    int monthNumber = DateTime.ParseExact(label, "MMM", CultureInfo.InvariantCulture).Month;
+
+                    // Determine the bar class based on the month
+                    string barClass = "bar";
+                    if (int.Parse(Year) == currentYear)
+                    {
+                        if (monthNumber == currentMonth)
+                        {
+                            barClass = "bar-current";
+                        }
+                        else if (monthNumber > currentMonth)
+                        {
+                            barClass = "bar-future";
+                        }
+                    }
+                    else if (int.Parse(Year) > currentYear)
+                    {
+                        barClass = "bar-future";
+                    }
+
+                    <rect class="@barClass" x="@x" y="@y" width="@barWidth" height="@(value * scaleFactor)" />
+                    <>
+                    <text class="bar-label" x="@(x + barWidth / 2)" y="@(Math.Max(labelSpace - 5, y - 5))" text-anchor="middle">
+                        $@(value >= 1000 ? (value / 1000).ToString("N1") + "K" : value.ToString("N2"))
+                    </text></>
+                    <>
+                    <text class="month-label" x="@(x + barWidth / 2)" y="@(chartHeight + 20)" text-anchor="middle">
+                            @label
+                    </text></>
+                }
+
+            </svg>
+        </div>
+    </div>
+}
+else
+{
+    <div class="royal-loading">
+        <div class="message">
+            Please wait while we prepare your experience...
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string Year { get; set; }
+    private int currentYear = DateTime.Now.Year;
+    private int currentMonth = DateTime.Now.Month;
+    private Dictionary<string, double> data;
+    private List<Order>? orders;
+    private double maxEarnings;
+
+    private int dynamicChartWidth;
+    private double scaleFactor;
+    private int labelSpace = 30;              // Space above bars for labels
+    private int barChartHeight = 400;        // Height for the bars
+    private int chartHeight = 430;           // Total height: labelSpace + barChartHeight
+    private int viewBoxHeight = 480;         // chartHeight + 50 for month labels
+    private int barWidth = 60;
+    private int barSpacing = 30;
+    private int chartPadding = 70;
+
+    protected override async Task OnInitializedAsync()
+    {
+        orders = await OrderService.Read();
+        LoadData(int.Parse(Year));
+    }
+
+    private void LoadData(int year)
+    {
+        DateTime startDate = new DateTime(year, 1, 1);
+        DateTime endDate = new DateTime(year, 12, 31);
+        var allMonths = GetAllMonthsBetween(startDate, endDate);
+        data = allMonths.ToDictionary(
+            month => month.ToString("MMM", new CultureInfo("en-US")),
+            month => CalculateMonthlyEarnings(month, year)
+        );
+        int n = data.Count;
+        dynamicChartWidth = (barWidth * n) + (barSpacing * (n - 1)) + (2 * chartPadding);
+        maxEarnings = data.Values.Any() ? data.Values.Max() : 0.0;
+        scaleFactor = maxEarnings > 0.0 ? (double)barChartHeight / maxEarnings : 1.0;
+        chartHeight = labelSpace + barChartHeight; // Ensure consistency
+        viewBoxHeight = chartHeight + 50;
+    }
+
+    private double CalculateMonthlyEarnings(DateTime month, int year)
+    {
+        double totalEarnings = 0.0;
+        int daysInMonth = DateTime.DaysInMonth(year, month.Month);
+        DateTime monthStart = new DateTime(year, month.Month, 1);
+        DateTime monthEnd = new DateTime(year, month.Month, daysInMonth);
+
+        foreach (var order in orders)
+        {
+            if (order.Store == null) continue;
+
+            double dailyPrice = order.Store.Price;
+            DateTime orderStart = order.RentalStartDate;
+            DateTime orderEnd = order.RentalEndDate;
+
+            DateTime overlapStart = orderStart > monthStart ? orderStart : monthStart;
+            DateTime overlapEnd = orderEnd < monthEnd ? orderEnd : monthEnd;
+
+            if (overlapStart <= overlapEnd)
+            {
+                int activeDays = (overlapEnd - overlapStart).Days + 1;
+                totalEarnings += activeDays * dailyPrice;
+            }
+        }
+        return totalEarnings;
+    }
+
+    private List<DateTime> GetAllMonthsBetween(DateTime start, DateTime end)
+    {
+        var months = new List<DateTime>();
+        var current = new DateTime(start.Year, start.Month, 1);
+        var endMonth = new DateTime(end.Year, end.Month, 1);
+        while (current <= endMonth)
+        {
+            months.Add(current);
+            current = current.AddMonths(1);
+        }
+        return months;
+    }
+}

@@ -1,0 +1,262 @@
+﻿@page "/report/reports"
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject ReportService ReportService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+<link href="otherpages/graths/graths.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<div class="report-container" style="max-width: 1800px;">
+    <div class="report-header">
+        <h1>Report List</h1>
+        <p>Generated on @reportDate</p>
+    </div>
+
+    <div class="filter-section">
+        <div class="filter-row">
+            <label class="filter-label">Category:</label>
+            <InputSelect @bind-Value="selectedCategory" class="filter-input">
+                <option value="">- All Categories -</option>
+                @foreach (var category in Enum.GetValues(typeof(ReportCategory)))
+                {
+                    <option value="@category">@category</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="filter-row">
+            <label class="filter-label">Status:</label>
+            <InputSelect @bind-Value="selectedStatus" class="filter-input">
+                <option value="">- All Statuses -</option>
+                @foreach (var status in Enum.GetValues(typeof(ReportStatus)))
+                {
+                    <option value="@status">@status</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="filter-row">
+            <label class="filter-label">Priority:</label>
+            <InputSelect @bind-Value="selectedPriority" class="filter-input">
+                <option value="">- All Priorities -</option>
+                @foreach (var priority in Enum.GetValues(typeof(PriorityLevel)))
+                {
+                    <option value="@priority">@priority</option>
+                }
+            </InputSelect>
+        </div>
+        <button class="reset-button" @onclick="ResetFilters">Reset Filters</button>
+    </div>
+
+    <button class="print-button" @onclick="PrintReport">Print Report</button>
+
+    @if (reports != null)
+    {
+        <p class="page-message">@pageMessage</p>
+        <div class="store-count">Number of reports: @((filteredReports ?? reports).Count)</div>
+        <table class="store-table">
+            <thead>
+                <tr>
+                    @foreach (Column curColumn in Enum.GetValues(typeof(Column)))
+                    {
+                        if (GetColumnName(curColumn) == "Description")
+                        {
+                            <th>@(GetColumnName(curColumn))</th>
+
+                        }
+                        else
+                        {
+                            <th @onclick="() => Sort(curColumn)">@(GetColumnName(curColumn))</th>
+                        }
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var report in filteredReports ?? reports)
+                {
+                    <tr>
+                        <td>@report.Id</td>
+                        <td>@report.Description</td>
+                        <td>@report.DateReport.ToString("dd-MM-yyyy HH:mm")</td>
+                        <td>@report.Category</td>
+                        <td>@report.Status</td>
+                        <td>@report.Priority</td>
+                        <td>@report.ResolutionNote</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    // Enum for table columns
+    private enum Column
+    {
+        Id,
+        Description,
+        DateReport,
+        Category,
+        Status,
+        Priority,
+        ResolutionNote
+    }
+
+    // Data and UI state properties
+    private List<Report> reports;
+    private List<Report> filteredReports;
+    private Column currentSortColumn = Column.DateReport;
+    private bool isAscending = false;
+    private string pageMessage = "";
+    private string reportDate;
+
+    // Filter properties with auto-apply logic
+    private ReportCategory? _selectedCategory;
+    private ReportCategory? selectedCategory
+    {
+        get => _selectedCategory;
+        set
+        {
+            if (_selectedCategory != value)
+            {
+                _selectedCategory = value;
+                ApplyFilters();
+            }
+        }
+    }
+
+    private ReportStatus? _selectedStatus;
+    private ReportStatus? selectedStatus
+    {
+        get => _selectedStatus;
+        set
+        {
+            if (_selectedStatus != value)
+            {
+                _selectedStatus = value;
+                ApplyFilters();
+            }
+        }
+    }
+
+    private PriorityLevel? _selectedPriority;
+    private PriorityLevel? selectedPriority
+    {
+        get => _selectedPriority;
+        set
+        {
+            if (_selectedPriority != value)
+            {
+                _selectedPriority = value;
+                ApplyFilters();
+            }
+        }
+    }
+
+    // Initialize the page
+    protected override async Task OnInitializedAsync()
+    {
+        await SetDefaults();
+    }
+
+    // Set default values and fetch data
+    private async Task SetDefaults()
+    {
+        reports = await ReportService.Read();
+        filteredReports = null;
+        pageMessage = "";
+        reportDate = DateTime.Now.ToString("MMMM dd, yyyy");
+        Sort(currentSortColumn); // Apply initial sort by DateReport descending
+    }
+
+    // Apply filters based on selected values
+    private void ApplyFilters()
+    {
+        if (reports == null) return;
+
+        filteredReports = reports.Where(report =>
+            (!selectedCategory.HasValue || report.Category == selectedCategory.Value) &&
+            (!selectedStatus.HasValue || report.Status == selectedStatus.Value) &&
+            (!selectedPriority.HasValue || report.Priority == selectedPriority.Value)
+        ).ToList();
+
+        Sort(currentSortColumn);
+        pageMessage = "Filters applied";
+        StateHasChanged();
+    }
+
+    // Sort the report list based on the selected column
+    private void Sort(Column curColumn)
+    {
+        if (currentSortColumn == curColumn)
+        {
+            isAscending = !isAscending;
+        }
+        else
+        {
+            currentSortColumn = curColumn;
+            isAscending = true;
+        }
+
+        var targetList = filteredReports ?? reports;
+        switch (currentSortColumn)
+        {
+            case Column.Id:
+                targetList = isAscending ? targetList.OrderBy(r => r.Id).ToList() : targetList.OrderByDescending(r => r.Id).ToList();
+                break;
+            case Column.DateReport:
+                targetList = isAscending ? targetList.OrderBy(r => r.DateReport).ToList() : targetList.OrderByDescending(r => r.DateReport).ToList();
+                break;
+            case Column.Category:
+                targetList = isAscending ? targetList.OrderBy(r => r.Category).ToList() : targetList.OrderByDescending(r => r.Category).ToList();
+                break;
+            case Column.Status:
+                targetList = isAscending ? targetList.OrderBy(r => r.Status).ToList() : targetList.OrderByDescending(r => r.Status).ToList();
+                break;
+            case Column.Priority:
+                targetList = isAscending ? targetList.OrderBy(r => r.Priority).ToList() : targetList.OrderByDescending(r => r.Priority).ToList();
+                break;
+            case Column.ResolutionNote:
+                targetList = isAscending ? targetList.OrderBy(r => r.ResolutionNote).ToList() : targetList.OrderByDescending(r => r.ResolutionNote).ToList();
+                break;
+        }
+
+        if (filteredReports != null)
+            filteredReports = targetList;
+        else
+            reports = targetList;
+
+        pageMessage = $"Sorted by {GetColumnName(curColumn)} {(isAscending ? "⬆" : "⬇")}";
+        StateHasChanged();
+    }
+
+    // Get display name for column headers
+    private string GetColumnName(Column column)
+    {
+        return column switch
+        {
+            Column.Id => "Id",
+            Column.Description => "Description",
+            Column.DateReport => "Date Report",
+            Column.Category => "Category",
+            Column.Status => "Status",
+            Column.Priority => "Priority",
+            Column.ResolutionNote => "Resolution Note",
+            _ => column.ToString()
+        };
+    }
+
+    // Print the report
+    private async Task PrintReport()
+    {
+        await JSRuntime.InvokeVoidAsync("window.print");
+    }
+
+    // Reset all filters
+    private void ResetFilters()
+    {
+        selectedCategory = null;
+        selectedStatus = null;
+        selectedPriority = null;
+        filteredReports = null;
+        pageMessage = "Filters reset";
+        Sort(currentSortColumn);
+    }
+}

@@ -1,0 +1,661 @@
+﻿@page "/createmall"
+
+@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@using System.ComponentModel.DataAnnotations;
+@inject NavigationManager Navigation
+@inject UserStateService UserStateService
+@inject SessionStorageService SessionStorageService
+
+@inject MallService MallService
+@inject ManagerService ManagerService
+
+<link href="otherpages/managerview/planpage.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<link href="otherpages/mallMap.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<title>Manager - CreateMall</title>
+@********************* -> Start of the code's body <- ******************** *@
+
+@if (isLoading)
+{
+    <div class="royal-loading">
+        <div class="message">
+            Please wait while we prepare your experience...
+        </div>
+    </div>
+}
+else if (curManager != null)
+{
+    @if (IsShowPageMessage)
+    {
+        <div class="backdrop">
+            <div class="confirmation-dialog">
+                <h1 class="confirmation-text">@PageMessage</h1>
+                <div class="button-group">
+                    <button class="confirm-button" @onclick="ClearMessage">Close</button>
+                </div>
+            </div>
+        </div>
+    }
+    <!-- Plan selection form -->
+    <EditForm Model="Mall" OnValidSubmit="SaveMall">
+        <DataAnnotationsValidator />
+
+        @if (!showPreview)
+        {
+            <!-- Start Pricing Section (Plan Selection) -->
+            <section class="pricing-section">
+                <div class="pricing-cards">
+                    <!-- Plan 1: Regular Mall -->
+                    <div class="card">
+                        <h2>Regular Mall</h2>
+                        <ul>
+                            <li>@PlanConfigs[MallPlan.Regular].Floors Floor</li>
+                            <li>@PlanConfigs[MallPlan.Regular].Parking Parking Floor</li>
+                        </ul>
+                        <label>
+                            <input type="checkbox" @bind="Mall.HasGym" /> Add Gym @curManager.Name
+                        </label>
+
+                        <p>
+                            Price:
+                            <strong>
+                                @CalculatePrice(
+                                         PlanConfigs[MallPlan.Regular].Floors,
+                                         PlanConfigs[MallPlan.Regular].Parking,
+                                         Mall.HasGym).ToString("C0")
+                            </strong>
+                            <span> (@(Mall.HasGym ? "With Gym" : "Without Gym"))</span>
+                        </p>
+                        <button type="button" class="cta-button"
+                                @onclick="() => SelectPlan(MallPlan.Regular)">
+                            Select Regular Plan
+                        </button>
+                    </div>
+
+                    <!-- Plan 2: Custom Mall -->
+                    <div class="card">
+                        <h2>Custom Mall</h2>
+                        <p>Customize your mall settings on the next page.</p>
+                        <p>
+                            Price Range: from
+                            <strong>
+                                @CalculatePrice(
+                                         PlanConfigs[MallPlan.Regular].Floors,
+                                         PlanConfigs[MallPlan.Regular].Parking,
+                                         false).ToString("C0")
+                            </strong>
+                            to
+                            <strong>
+                                @CalculatePrice(
+                                         PlanConfigs[MallPlan.Full].Floors,
+                                         PlanConfigs[MallPlan.Full].Parking,
+                                         PlanConfigs[MallPlan.Full].Gym).ToString("C0")
+                            </strong>
+                        </p>
+                        <button type="button" class="cta-button"
+                                @onclick="EnterCustomizationMode">
+                            Customize Now
+                        </button>
+                    </div>
+
+                    <!-- Plan 3: Full Mall -->
+                    <div class="card">
+                        <h2>Full Mall</h2>
+                        <ul>
+                            <li>@PlanConfigs[MallPlan.Full].Floors Floors</li>
+                            <li>@PlanConfigs[MallPlan.Full].Parking Parking Floors</li>
+                            <li>Includes Gym</li>
+                        </ul>
+                        <p>
+                            Price: <strong>
+                                @CalculatePrice(
+                                         PlanConfigs[MallPlan.Full].Floors,
+                                         PlanConfigs[MallPlan.Full].Parking,
+                                         PlanConfigs[MallPlan.Full].Gym).ToString("C0")
+                            </strong>
+                        </p>
+                        <button type="button" class="cta-button"
+                                @onclick="() => SelectPlan(MallPlan.Full)">
+                            Select Full Mall Plan
+                        </button>
+                    </div>
+                </div>
+            </section>
+            <!-- End Pricing Section -->
+            <!-- back buttons -->
+            <div class="form-actions">
+                <button type="button" class="cancel-button" @onclick="CancelEdit">Back</button>
+            </div>
+        }
+        else
+        {
+            <div class="preview-container">
+                <div class="form-group location-form-group">
+                    <InputSelect @bind-Value="Mall.MallLocation" class="form-control">
+                        <option value="">Select Israeli City</option>
+                        @foreach (var city in israeliCities)
+                        {
+                            <option value="@city">Location: @city</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="floor-container @(isFullScreen ? "fullscreen" : "" )" @ondblclick="ToggleFullScreen">
+                    @if (currentFloorIndex < 0)
+                    {
+                        @* Define a list of parking area configurations *@
+
+                        var parkingAreas = new[]
+                        {
+            new { Style = "bottom: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "bottom: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "top: 5%; right: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "bottom: 5%; right: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 25%; right: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "bottom: 25%; right: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "top: 5%; left: 40%; width:20%;", Spots = 6,Icon = "images/icons/parkingHere.png", ExtraStyle = "width:17%;" },
+            new { Style = "bottom: 5%; left: 40%; width:20%;", Spots = 6,Icon = "images/icons/parkingHere.png", ExtraStyle = "width:17%;" },
+            new { Style = "top: 25%; left: 25%;  width:50%;", Spots = 15, Icon = "images/icons/parkingHere.png", ExtraStyle = "width:6%;" },
+            new { Style = "bottom: 25%; left: 25%;  width:50%;", Spots = 15, Icon = "images/icons/parkingHere.png", ExtraStyle = "width:6%;" },
+            };
+
+
+                        @* Loop through each parking area configuration *@
+                        @foreach (var area in parkingAreas)
+                        {
+                            <div class="parking-area" style="@area.Style">
+                                <img src="@area.Icon" class="parking-icon">
+                                <div class="parking-spots">
+                                    @for (int i = 0; i < area.Spots; i++)
+                                    {
+                                        <div class="parking-space" style="left:@(i * 0.5)%;@(area.ExtraStyle)">
+                                            <img src="images/icons/parking.png" />
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        <div class="road"></div>
+                    }
+                    @if (currentFloorIndex == 0)
+                    {
+                        @for (int j = 1; j <= 61; j++)
+                        {
+
+                            string positionStyle = j switch
+                            {
+                                // Regular stores
+                                1 => "top: 4.6%; left: -2%;transform: rotate(90deg);",
+                                int n when (n >= 2 && n <= 6) => $"top: 0%; left: {3.3 + 7.3 * (n - 2)}%;",
+                                int n when (n >= 7 && n <= 11) => $"top: 0%; right: {38.7 - 7.3 * (n - 7)}%;",
+                                12 => "top: 14%; right: -2%;transform: rotate(90deg);",
+                                13 => "top: 34%; right: -2%;transform: rotate(90deg);",
+                                int n when (n >= 14 && n <= 23) => $"top: 50%; right: {0 + 7.3 * (n - 14)}%;",
+                                int n when (n >= 24 && n <= 33) => $"top: 57.3%; right: {0 + 7.3 * (n - 24)}%;",
+                                34 => "bottom:0%; right: 0%;",
+                                int n when (n >= 35 && n <= 41) => $"bottom: 0%; right: {21 + 7.3 * (n - 35)}%;",
+
+                                // Large stores
+                                42 => "bottom:0%; left: 0%;",
+                                43 => "top: 15.00%; right: 10%;",
+
+                                // Kiosks
+                                int n when (n >= 44 && n <= 47) => $"top: 22.2%; left: {42 + 8.13 * (n - 44)}%;",
+                                int n when (n >= 48 && n <= 51) => $"top: 29.7%; left: {42 + 8.13 * (n - 48)}%;",
+                                int n when (n >= 52 && n <= 55) => $"bottom: 24.5%; left: {42 + 8.13 * (n - 52)}%;",
+                                int n when (n >= 56 && n <= 59) => $"bottom: 17%; left: {42 + 8.13 * (n - 56)}%;",
+                                int n when (n >= 60 && n <= 61) => $"bottom:{15 + 20 * (n - 60)}%; left: 14.5%;transform: rotate(90deg);",
+                                _ => ""
+                            };
+
+                            // Render the store based on its type
+                            if (j <= 41)
+                            {
+                                <div title="Regular Store" class="regular-store" style="@positionStyle">@j</div>
+                            }
+                            else if (j == 42 || j == 43)
+                            {
+                                <div title="Large Store" class="large-store" style="@positionStyle">@j</div>
+                            }
+                            else
+                            {
+                                <div title="Stand" class="stand" style="@positionStyle">@j</div>
+                            }
+                        }
+                        <!-- 4 Entrances -->
+                        <div title="Entrance" class="entrance" style="top: 40%; left: -3.7%;transform: rotate(90deg);">E1</div>
+                        <div title="Entrance" class="entrance" style="top: 0%; right: 0%;">E2</div>
+                        <div title="Entrance" class="entrance" style="bottom: 20%; right: -3.7%;transform: rotate(90deg);">E3</div>
+                        <div title="Entrance" class="entrance" style="bottom: 0%; left: 13%;">E4</div>
+                    }
+
+                    @if (currentFloorIndex >= 1 && currentFloorIndex <= Mall.NumberOfFloors - 1)
+                    {
+                        @for (int j = 1; j <= 71; j++)
+                        {
+                            string positionStyle = j switch
+                            {
+                                // Regular Stores
+                                int n when (n >= 1 && n <= 4) => $"top: 0%; left: {10.6 + 7.3 * (n - 1)}%;",
+                                int n when (n >= 5 && n <= 10) => $"top: 0%; right: {36.7 - 7.3 * (n - 5)}%;",
+                                11 => "top: 14%; right: -2%;transform: rotate(90deg);",
+                                12 => "top: 34%; right: -2%;transform: rotate(90deg);",
+                                13 => "top: 74%; right: -2%;transform: rotate(90deg);",
+                                14 => "top: 36%; left: -2%;transform: rotate(90deg);",
+                                15 => "top: 56%; left: -2%;transform: rotate(90deg);",
+                                int n when (n >= 16 && n <= 25) => $"top: 50%; right: {7.3 * (n - 16)}%;",
+                                int n when (n >= 26 && n <= 35) => $"top: 57.3%; right: {7.3 * (n - 26)}%;",
+                                int n when (n >= 36 && n <= 44) => $"bottom: 0%; right: {21 + 7.3 * (n - 36)}%;",
+                                45 => "bottom: 0%; right: 0%;",
+                                // Large Stores
+                                46 => "bottom: 0%; left: 0%;",
+                                47 => "top: 15%; right: 10%;",
+                                48 => "top: 0%; left: 0%;",
+
+                                // Kiosks
+                                int n when (n >= 49 && n <= 52) => $"top: 22.2%; left: {42 + 8.13 * (n - 49)}%;",
+                                int n when (n >= 53 && n <= 56) => $"top: 29.7%; left: {42 + 8.13 * (n - 53)}%;",
+                                int n when (n >= 57 && n <= 60) => $"bottom: 24.5%; left: {42 + 8.13 * (n - 57)}%;",
+                                int n when (n >= 61 && n <= 64) => $"bottom: 17%; left: {42 + 8.13 * (n - 61)}%;",
+                                65 => "bottom: 24.5%; left: 30%;",
+                                66 => "bottom: 24.5%; left: 21.87%;",
+                                67 => "bottom: 17%; left: 30%;",
+                                68 => "bottom: 17%; left: 21.87%;",
+                                69 => "bottom: 43%; left: 17%;",
+                                70 => "bottom: 35.5%; left: 8.87%;",
+                                71 => "bottom: 43%; left: 8.87%;",
+                                _ => ""
+                            };
+
+                            if (j <= 45)
+                            {
+                                <div class="regular-store" style="@positionStyle">@j</div>
+                            }
+                            else if (j <= 48)
+                            {
+                                <div class="large-store" style="@positionStyle">@j</div>
+                            }
+                            else
+                            {
+                                <div class="stand" style="@positionStyle">@j</div>
+                            }
+                        }
+                    }
+
+                    @if (currentFloorIndex == Mall.NumberOfFloors)
+                    {
+                        @if (Mall.HasGym)
+                        {
+                            <div class="gym-container">
+                                <img class="gym-arm-left" src="images/icons/gymarmleft1.png" />
+                                <div class="gym"><img src="images/icons/gymstore.png" /></div>
+                                <img class="gym-arm-right" src="images/icons/gymarmright1.png" />
+                            </div>
+                        }
+
+                        @* Define a list of parking area configurations *@
+
+                        var parkingAreas = new[]
+                        {
+            new { Style = "bottom: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 5%; left: 1%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "bottom: 5%; left: 39%;", Spots = 8, Icon = "images/icons/parkingHere.png", ExtraStyle = "" },
+            new { Style = "top: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" },
+            new { Style = "bottom: 25%; left: 1%; width:20%;", Spots = 6, Icon = "images/icons/disability.png", ExtraStyle = "width:17%;" }
+            };
+
+
+                        @* Loop through each parking area configuration *@
+                        @foreach (var area in parkingAreas)
+                        {
+                            <div class="parking-area" style="@area.Style">
+                                <img src="@area.Icon" class="parking-icon">
+                                <div class="parking-spots">
+                                    @for (int i = 0; i < area.Spots; i++)
+                                    {
+                                        <div class="parking-space" style="left:@(i * 0.5)%;@(area.ExtraStyle)">
+                                            <img src="images/icons/parking.png" />
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        <!-- Maintenance Systems -->
+                        <div class="maintenance-unit hvac" style="top: 5%; right: 2%;">
+                            <img src="images/icons/hvac-system.png" class="hvac-icon">
+                            <div class="airflow"></div>
+                        </div>
+
+                        <div class="maintenance-unit hvac" style="bottom: 10%; right: 2%;">
+                            <img src="images/icons/hvac-system.png" class="hvac-icon">
+                            <div class="airflow"></div>
+                        </div>
+
+                        <div class="maintenance-unit electrical" style="bottom: 30%; right: 2%;">
+                            <img src="images/icons/solar-panel.png" class="electrical-icon">
+                        </div>
+
+                        <div class="maintenance-unit electrical" style="top: 5%; right: 10%;">
+                            <img src="images/icons/solar-panel.png" class="electrical-icon">
+                        </div>
+
+                        <div class="maintenance-unit electrical" style="top: 5%; right: 18%;">
+                            <img src="images/icons/satellite-dish.png" class="electrical-icon">
+                        </div>
+
+                        <div class="maintenance-unit electrical" style="bottom: 52%; right: 2%;">
+                            <img src="images/icons/distribution-board.png" class="electrical-icon">
+                        </div>
+                    }
+
+
+                    <!--always: ####################################################################################### -->
+                    <!-- 2 Moving Stairs -->
+                    @if (currentFloorIndex >= 0 && currentFloorIndex <= Mall.NumberOfFloors - 1)
+                    {
+                        <div title="Escaltor" class="moving-stairs" style="top: 20%; left: 15%; transform: rotate(180deg);"><img src="images/icons/escalator2.png" /></div>
+                        <div title="Escaltor" class="moving-stairs" style="bottom: 13.5%; right: 10%;"><img src="images/icons/escalator2.png" /></div>
+
+
+
+                        <div title="Elevator" class="elevator" style="top: 0%; left: 40.5%;transform: rotate(180deg); "><img src="images/icons/elevator.png" /></div>
+                        <div title="Elevator" class="elevator" style="bottom: 0%; right: 7.5%;"><img src="images/icons/elevator.png" /></div>
+
+                        <!-- 2 Restrooms -->
+                        <div title="Restroom" class="restroom" style="top: 0%; left: 45%;transform: rotate(180deg);"><img src="images/icons/toilet.png" /></div>
+                        <div title="Restroom" class="restroom" style="bottom: 0%; right: 12%;"><img src="images/icons/toilet.png" /></div>
+
+                        <!-- 2 Staircases -->
+                        <div title="StairCase" class="staircase" style="top: 0%; left: 49.5%;transform: rotate(180deg);"><img src="images/icons/staircase.png" /></div>
+                        <div title="StairCase" class="staircase" style="bottom: 0%; right: 16.5%;"><img src="images/icons/staircase.png" /></div>
+                    }
+                    <!-- ####################################################################################### -->
+                    <!-- ####################################################################################### -->
+                </div>
+
+
+                @if (isCustomizing)
+                {
+                    <div class="customization-controls">
+                        <h3>Customize Your Mall</h3>
+                        <div class="control-group">
+                            <label>Floors (1-4):</label>
+                            <input type="number" @bind="Mall.NumberOfFloors" min="1" max="4" />
+                        </div>
+                        <div class="control-group">
+                            <label>Parking Floors (1-5):</label>
+                            <input type="number" @bind="Mall.NumberOfParkingFloors" min="1" max="5" />
+                        </div>
+                        <div class="control-group">
+                            <label>
+                                <input type="checkbox" @bind="Mall.HasGym" />
+                                Include Gym
+                            </label>
+                        </div>
+                        <div class="price-display">
+                            Price: @CalculatePrice(Mall.NumberOfFloors, Mall.NumberOfParkingFloors, Mall.HasGym).ToString("C0")
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="customization-controls">
+                        <h3>Your @Mall.MallName</h3>
+                        <div class="control-group">
+                            <label>
+                                Floors (1-4): <span>@Mall.NumberOfFloors</span>
+                            </label>
+                        </div>
+                        <div class="control-group">
+                            <label>Parking Floors (1-5): <span>@Mall.NumberOfParkingFloors</span></label>
+
+                        </div>
+                        <div class="control-group">
+                            <label>
+                                <input type="checkbox" @bind="Mall.HasGym" />
+                                Include Gym
+                            </label>
+                        </div>
+                        <div class="price-display">
+                            Price: @CalculatePrice(Mall.NumberOfFloors, Mall.NumberOfParkingFloors, Mall.HasGym).ToString("C0")
+                        </div>
+                    </div>
+                }
+
+                <div class="floor-navigation">
+                    <button type="button" @onclick="() => ChangeFloor(-1)"
+                            disabled="@(currentFloorIndex <= -Mall.NumberOfParkingFloors)">
+                        Previous Floor
+                    </button>
+                    @if (Mall.NumberOfFloors == currentFloorIndex)
+                    {
+
+
+                        <span>Roof (@(Mall.HasGym ? "With Gym" : "Without Gym"))</span>
+                    }
+                    else
+                    {
+                        <span>
+                            @(currentFloorIndex < 0 ? "Parking Floor" : "Floor") @(currentFloorIndex)
+                        </span>
+                    }
+
+                    <button type="button" @onclick="() => ChangeFloor(1)"
+                            disabled="@(currentFloorIndex >= Mall.NumberOfFloors)">
+                        Next Floor
+                    </button>
+                </div>
+
+
+                <!-- Preview action buttons -->
+                <div class="preview-actions">
+                    <button type="submit" class="btn-confirm">
+                        Confirm and Save
+                    </button>
+                    <!-- Modify the "Modify Plan" button to exit customization -->
+                    <button type="button" class="btn-modify" @onclick="() => { TogglePreview(false); isCustomizing = false; }">
+                        Modify Plan
+                    </button>
+                </div>
+            </div>
+        }
+        <ValidationSummary />
+    </EditForm>
+
+}
+else
+{
+    <div class="backdrop">
+        <div class="confirmation-dialog">
+            <h1 class="confirmation-text">You Doesn't Exists</h1>
+            <div class="button-group">
+                <button class="confirm-button" @onclick='()=> Navigation.NavigateTo("/login")'>Log-In</button>
+            </div>
+        </div>
+    </div>
+}
+
+@********************* -> End of the code's body <- ******************** *@
+<!-- Start Pricing Section (Plan Selection) -->
+@code {
+    private bool isLoading = true;
+
+    // Constants and configuration
+    private const double BasePricePerFloor = 1_000_000;
+    private const double ParkingFloorPrice = 500_000;
+    private const double GymPrice = 2_000_000;
+    private bool isCustomizing = false;
+    private List<string> israeliCities = new List<string>
+    {
+        "Tel Aviv", "Jerusalem", "Haifa", "Rishon LeZion", "Petah Tikva",
+        "Ashdod", "Netanya", "Beersheba", "Holon", "Bnei Brak", "Ramat Gan",
+        "Ashkelon", "Rehovot", "Bat Yam", "Herzliya", "Modi'in", "Kfar Saba",
+        "Hadera", "Ra'anana", "Eilat", "Acre", "Nahariya", "Karmiel"
+    };
+    private enum MallPlan { Regular, Custom, Full }
+    private readonly Dictionary<MallPlan, (int Floors, int Parking, bool Gym)> PlanConfigs = new()
+        {
+            [MallPlan.Regular] = (1, 1, false),
+            [MallPlan.Custom] = (1, 1, false), // Defaults, user will adjust
+            [MallPlan.Full] = (4, 5, true)
+        };
+
+
+    private Mall Mall { get; set; } = new();
+    private bool IsShowPageMessage { get; set; }
+    private string PageMessage { get; set; } = string.Empty;
+
+    private void SelectPlan(MallPlan plan)
+    {
+        var config = PlanConfigs[plan];
+        Mall.NumberOfFloors = config.Floors;
+        Mall.NumberOfParkingFloors = config.Parking;
+        Mall.HasGym = plan == MallPlan.Full ? config.Gym : Mall.HasGym;
+        Mall.MallName = $"{plan} Mall";
+        Mall.MallPrice = CalculatePrice(config.Floors, config.Parking, Mall.HasGym);
+        Mall.Manager = curManager;
+        TogglePreview(true);
+    }
+    private void EnterCustomizationMode()
+    {
+        var config = PlanConfigs[MallPlan.Custom];
+        Mall.NumberOfFloors = config.Floors;
+        Mall.NumberOfParkingFloors = config.Parking;
+        Mall.HasGym = config.Gym;
+        Mall.MallName = "Custom Mall";
+        Mall.Manager = curManager;
+        isCustomizing = true;
+        showPreview = true;
+    }
+    private double CalculatePrice(int floors, int parking, bool hasGym) =>
+        floors * BasePricePerFloor +
+        parking * ParkingFloorPrice +
+        (hasGym ? GymPrice : 0);
+
+
+
+    private async Task SaveMall()
+    {
+        // Only save if we're not in preview mode
+        if (showPreview)
+        {
+            var result = await MallService.Create(Mall);
+            if (result)
+            {
+                ShowMessage("Mall saved successfully!", "/managerHome");
+                showPreview = false;
+            }
+            else
+            {
+                ShowMessage("Mall Wasn't saved - Error");
+                showPreview = false;
+            }
+        }
+        else
+        {
+            // If in preview mode, show validation
+            ShowMessage("Please review your mall configuration before saving.");
+        }
+    }
+
+
+    private void ShowMessage(string message, string navigateTo = null)
+    {
+        PageMessage = message;
+        IsShowPageMessage = true;
+
+        if (!string.IsNullOrEmpty(navigateTo))
+        {
+            Navigation.NavigateTo(navigateTo);
+        }
+    }
+
+    private void ClearMessage() => IsShowPageMessage = false;
+    private void CancelEdit() => Navigation.NavigateTo("/");
+
+
+}
+<!-- End Pricing Section -->
+@code {
+    public string Email { get; set; }
+    public Manager curManager;
+
+    private string welcomeMessage = "";
+    private async Task Logout()
+    {
+        UserStateService.Email = null;
+        UserStateService.Role = null;
+        await SessionStorageService.RemoveItemAsync("userEmail");
+        await SessionStorageService.RemoveItemAsync("userRole");
+        StateHasChanged();
+        Navigation.NavigateTo("/", true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Restore user state from session storage if not already set
+            if (!UserStateService.IsLoggedIn)
+            {
+                var email = await SessionStorageService.GetItemAsync("userEmail");
+                var roleString = await SessionStorageService.GetItemAsync("userRole");
+
+                if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(roleString) && Enum.TryParse<UserRole>(roleString, out var role))
+                {
+                    UserStateService.Email = email;
+                    UserStateService.Role = role;
+                }
+            }
+
+            // Check if the user is a manager and get their name
+            if (UserStateService.IsLoggedIn && UserStateService.Role == UserRole.Manager)
+            {
+                var manager = await ManagerService.GetByEmail(UserStateService.Email);
+                if (manager != null)
+                {
+                    curManager = manager;
+                    Email = curManager.Email;
+                    welcomeMessage = $"Hey {curManager.Name}, From";
+                }
+            }
+            isLoading = false;  // Done checking, update the state
+
+            StateHasChanged();
+        }
+    }
+
+}
+@code {
+    private readonly int maxRegularFloors = 1;
+    private readonly int maxFullFloors = 4;
+    private bool showPreview = false;
+    private int currentFloorIndex = 0;
+
+    private void TogglePreview(bool show)
+    {
+        showPreview = show;
+        currentFloorIndex = 0;
+    }
+
+    private void ChangeFloor(int direction)
+    {
+        var newFloor = currentFloorIndex + direction;
+        int lowerBound = -Mall.NumberOfParkingFloors;
+        int upperBound = Mall.NumberOfFloors;//including the roof floor.
+
+        if (newFloor >= lowerBound && newFloor <= upperBound)
+        {
+            currentFloorIndex = newFloor;
+        }
+    }
+
+    private bool isFullScreen = false;
+
+    private void ToggleFullScreen()
+    {
+        isFullScreen = !isFullScreen;
+    }
+}

@@ -1,0 +1,493 @@
+﻿@page "/rents"
+@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject NavigationManager Navigation
+
+@inject ReportService ReportService
+@inject OrderService OrderService
+@inject StoreService StoreService
+@inject ClientService ClientService
+@inject ManagerService ManagerService
+
+@inject UserStateService UserStateService
+@inject SessionStorageService SessionStorageService
+
+@using Components.Layout
+@layout ManagerLayout
+<link href="otherpages/ManagerView/clients.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<title>Manager - Rents</title>
+
+@********************* -> Start of the code's body <- ******************** *@
+
+@if (isLoading)
+{
+    <div class="royal-loading">
+        <div class="message">
+            Please wait while we prepare your experience...
+        </div>
+    </div>
+}
+else if (curManager != null)
+{
+    if (orders != null && clients != null)
+    {
+        @if (showOverdueAlert)
+        {
+            <div class="backdrop">
+                <div class="confirmation-dialog">
+                    <h1 class="confirmation-text">@overdueMessage</h1>
+                    <div class="button-group">
+                        <button class="confirm-button" @onclick="DismissOverdueAlert">OK</button>
+                    </div>
+                </div>
+            </div>
+        }
+        <div class="content">
+            <h2 class="section-title">Client Orders</h2>
+
+            <!-- Filter Section -->
+            <div class="filter-section">
+                <!-- Client Filter -->
+                <div class="filter-row">
+                    <label>Client:</label>
+                    <InputSelect @bind-Value="selectedClientId" class="filter-input" @oninput="OnClientFilterChanged">
+                        <option value="-1">All Clients</option>
+                        @foreach (var client in clients)
+                        {
+                            <option value="@client.Id">@client.Name</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="filter-row">
+                    <label>Store</label>
+                    <InputSelect @bind-Value="selectedStoreId" class="filter-input" @oninput="OnStoreFilterChanged">
+                        <option value="-1">All Stores</option>
+                        @if (stores != null)
+                        {
+                            @foreach (var store in stores)
+                            {
+                                <option value="@store.Id">@store.Description @store.StoreIn_AFloor_num (Floor @store.FloorNumber)</option>
+                            }
+                        }
+                    </InputSelect>
+                </div>
+                <!-- Status Filter -->
+                <div class="filter-row">
+                    <label>Status:</label>
+                    <InputSelect @bind-Value="selectedStatus" class="filter-input" @oninput="OnStatusFilterChanged">
+                        <option value="">All Statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Future">Future</option>
+                        <option value="Past">Past</option>
+                        <option value="Overdue">Overdue</option>
+                        <option value="Waiting">Waiting</option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Rejected">Rejected</option>
+                    </InputSelect>
+                </div>
+                <!-- Start Date Filter -->
+                <div class="filter-row">
+                    <label>Start Date From:</label>
+                    <InputDate @bind-Value="filterStartDate" class="filter-input" @oninput="OnStartDateFilterChanged" />
+                </div>
+
+                <!-- End Date Filter -->
+                <div class="filter-row">
+                    <label>End Date To:</label>
+                    <InputDate @bind-Value="filterEndDate" class="filter-input" @oninput="OnEndDateFilterChanged" />
+                </div>
+
+                <div class="filter-row centerIT">
+                    <button class="reset-button" @onclick="ResetFilters">Reset Filters</button>
+                </div>
+            </div>
+            <!-- Orders Count -->
+            <div class="filter-count">
+                <p>Showing @filteredOrders.Count order@(filteredOrders.Count != 1 ? "s" : "")</p>
+            </div>
+            <ul class="order-card-list">
+                @foreach (var (curOrder, index) in filteredOrders.Select((o, i) => (o, i)))
+                {
+                    <li class="order-card">
+                        <div class="order-content">
+                            <!-- Client Details -->
+                            <div class="client-details-container">
+                                <h3 class="order-title">Client Details</h3>
+                                <div class="client-section">
+                                    <p><b>ID:</b> @curOrder.Client.Id</p>
+                                    <p><b>Name:</b> @curOrder.Client.Name</p>
+                                    <p><b>Email:</b> @curOrder.Client.Email</p>
+                                    <p><b>Category:</b> @curOrder.Client.Category.Name</p>
+                                    <p><b>Website:</b> <a href="@curOrder.Client.Url" target="_blank" class="client-link">@curOrder.Client.Url</a></p>
+                                    <p>
+                                        <b>@(curOrder.Client.Name)' Reports: </b>
+                                        <button @onclick="() => NavigateToReportsClient(curOrder)"
+                                                class="report-link">
+                                            @GetReportCountForClient(curOrder) report@(GetReportCountForClient(curOrder) != 1 ? "s" : "")
+                                        </button>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Rental Details -->
+                            <div class="rental-details-container">
+                                <h3 class="order-title">Rental Details</h3>
+                                <div class="rent-section">
+                                    <p><b>Store ID:</b> @curOrder.Store.Id</p>
+                                    <p><b>Store:</b> @curOrder.Store.Description (Floor @curOrder.Store.FloorNumber)</p>
+                                    <p><b>Categories:</b> @curOrder.Store.Category1?.Name@(!string.IsNullOrEmpty(curOrder.Store.Category2?.Name) ? ", " + curOrder.Store.Category2.Name : "")@(!string.IsNullOrEmpty(curOrder.Store.Category3?.Name) ? ", " + curOrder.Store.Category3.Name : "")</p>
+                                    <p><b>Size:</b> @curOrder.Store.SquareMeter m²</p>
+                                    <p><b>Rental Period:</b> @curOrder.RentalStartDate.ToString("dd/MM/yyyy") → @curOrder.RentalEndDate.ToString("dd/MM/yyyy")</p>
+                                    <p><b>Rental Accuzition:</b> @curOrder.Price.ToString("C")</p>
+                                    <p><b>Status:</b> @(curOrder.RentalStartDate <= DateTime.Today && curOrder.RentalEndDate >= DateTime.Today ? "Active" : (curOrder.RentalEndDate < DateTime.Today ? "Past" : "Future"))</p>
+                                    <p>
+                                        <b>Confirmation Status:</b>
+                                        @if (curOrder.Confirmed == null)
+                                        {
+                                            var daysOverdue = (DateTime.Today - curOrder.RentalStartDate).Days;
+                                            if (daysOverdue > 0)
+                                            {
+                                                <span class="status-overdue">Pending (Overdue by @daysOverdue day@(daysOverdue != 1 ? "s" : ""))</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="status-pending">Pending</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            @(curOrder.Confirmed.Value ? "Confirmed" : "Rejected")
+                                        }
+                                    </p>
+                                    @if (curOrder.Confirmed == null)
+                                    {
+                                        <div class="action-buttons">
+                                            <button @onclick="() => ConfirmOrder(curOrder)" class="confirm-button">Confirm</button>
+                                        </div>
+                                    }
+                                    <p><b>View Store:</b> <button @onclick="() => NavigateToUpdateStores(curOrder.Store.Id)" class="store-link">View in Mall</button></p>
+
+                                </div>
+                            </div>
+
+                            <!-- Timer and Reports -->
+                            <div class="timer-container">
+                                <h3 class="order-title">Rental Status</h3>
+                                <div class="timer-section">
+                                    @{
+                                        var today = DateTime.Today;
+                                    }
+                                    @if (curOrder.Confirmed == false)
+                                    {
+                                        <p class="rejected"><b>Status:</b> <span>Rejected</span></p>
+                                    }
+                                    else if (curOrder.Confirmed == null)
+                                    {
+                                        var daysUntilStart = (curOrder.RentalStartDate - today).Days;
+                                        var rentalDays = (curOrder.RentalEndDate - curOrder.RentalStartDate).Days;
+                                        if (daysUntilStart < 0)
+                                        {
+                                            <p class="overdue"><b>Overdue:</b> <span>Due to start @Math.Abs(daysUntilStart) day@(Math.Abs(daysUntilStart) != 1 ? "s" : "") ago, for @rentalDays day@(rentalDays != 1 ? "s" : "")</span></p>
+                                        }
+                                        else
+                                        {
+                                            <p class="pending"><b>Pending:</b> <span>Starts in @daysUntilStart day@(daysUntilStart != 1 ? "s" : "") for @rentalDays day@(rentalDays != 1 ? "s" : "")</span></p>
+                                        }
+                                    }
+                                    else // curOrder.Confirmed == true
+                                    {
+                                        if (curOrder.RentalStartDate <= today && curOrder.RentalEndDate >= today)
+                                        {
+                                            var daysRemaining = (curOrder.RentalEndDate - today).Days;
+                                            <p class="active"><b>Remaining:</b> <span>@daysRemaining day@(daysRemaining != 1 ? "s" : "")</span></p>
+                                        }
+                                        else if (curOrder.RentalStartDate > today)
+                                        {
+                                            var daysUntilStart = (curOrder.RentalStartDate - today).Days;
+                                            var rentalDays = (curOrder.RentalEndDate - curOrder.RentalStartDate).Days;
+                                            <p class="future"><b>Starts in:</b> <span>@daysUntilStart day@(daysUntilStart != 1 ? "s" : "") for @rentalDays day@(rentalDays > 1 ? "s" : "")</span></p>
+                                        }
+                                        else if (curOrder.RentalEndDate < today)
+                                        {
+                                            var daysSinceEnd = (today - curOrder.RentalEndDate).Days;
+                                            <p class="past"><b>Ended:</b> <span>@daysSinceEnd day@(daysSinceEnd != 1 ? "s" : "") ago</span></p>
+                                        }
+                                    }
+                                    <p>
+                                        <b>Reports For This Store:</b>
+                                        <button @onclick="() => NavigateToReportsStore(curOrder)"
+                                                class="report-link">
+                                            @GetReportCountForStore(curOrder) report@(GetReportCountForStore(curOrder) != 1 ? "s" : "")
+                                        </button>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+    else
+    {
+        <div class="royal-loading">
+            <div class="message">
+                Please wait while we prepare your experience...
+            </div>
+        </div>
+    }
+}
+else
+{
+    <div class="backdrop">
+        <div class="confirmation-dialog">
+            <h1 class="confirmation-text">You Don't Exist</h1>
+            <div class="button-group">
+                <button class="confirm-button" @onclick='() => Navigation.NavigateTo("/login")'>Log-In</button>
+            </div>
+        </div>
+    </div>
+}
+
+@********************* -> End the code's body <- ******************** *@
+@code {
+    private bool isLoading = true;
+
+    private Manager curManager;
+    private List<Order> orders;
+    private List<Order> filteredOrders;
+    private List<Client> clients;
+    private List<Report> reports;
+    private List<Store>? stores;
+
+    // Filter variables
+        private int selectedStoreId = -1;
+    private int selectedClientId = -1;
+    private string selectedStatus = "";
+    private DateTime? filterStartDate = null;
+    private DateTime? filterEndDate = null;
+
+    private bool showOverdueAlert = false;
+    private string overdueMessage = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Restore user state from session storage if not already set
+            if (!UserStateService.IsLoggedIn)
+            {
+                var email = await SessionStorageService.GetItemAsync("userEmail");
+                var roleString = await SessionStorageService.GetItemAsync("userRole");
+
+                if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(roleString) && Enum.TryParse<UserRole>(roleString, out var role))
+                {
+                    UserStateService.Email = email;
+                    UserStateService.Role = role;
+                }
+            }
+
+            // Check if the user is a manager and get their details
+            if (UserStateService.IsLoggedIn && UserStateService.Role == UserRole.Manager)
+            {
+                var manager = await ManagerService.GetByEmail(UserStateService.Email);
+                if (manager != null)
+                {
+                    curManager = manager;
+                    orders = await OrderService.Read();
+                    clients = await ClientService.Read();
+                    stores = await StoreService.Read();
+                    reports = await ReportService.Read();
+                    filteredOrders = orders; // Initially, all orders are shown
+
+                    // Check for stored store ID from ManagerUpdate
+                    var storedStoreId = await SessionStorageService.GetItemAsync("selectedStoreIdForRents");
+                    if (int.TryParse(storedStoreId, out int storeId))
+                    {
+                        selectedStoreId = storeId;
+                        await SessionStorageService.RemoveItemAsync("selectedStoreIdForRents"); // Clear after applying
+                        FilterOrders(); // Apply the filter with the selected store
+                    }
+
+                    // Check for overdue pending orders
+                    var overdueCount = orders.Count(o => o.Confirmed == null && o.RentalStartDate < DateTime.Today);
+                    if (overdueCount > 0)
+                    {
+                        showOverdueAlert = true;
+                        overdueMessage = $"There are {overdueCount} pending order{(overdueCount != 1 ? "s" : "")} with past start dates awaiting your action.";
+                    }
+                    else
+                    {
+                        FilterOrders(); // Apply initial filter if no store ID was set
+                    }
+                }
+            }
+            isLoading = false; // Done checking, update the state
+            StateHasChanged();
+        }
+    }
+    private async Task ConfirmOrder(Order orderToConfirm)
+    {
+        // Set the selected order's Confirmed status to true
+        orderToConfirm.Confirmed = true;
+        await OrderService.Update(orderToConfirm);
+
+        // Set all other orders for the same store to Confirmed = false
+        var otherOrders = orders.Where(o => o.Store.Id == orderToConfirm.Store.Id && o.Id != orderToConfirm.Id);
+        foreach (var otherOrder in otherOrders)
+        {
+            if (otherOrder.Confirmed != false) // Only update if not already false
+            {
+                otherOrder.Confirmed = false;
+                await OrderService.Update(otherOrder);
+            }
+        }
+
+        // Refresh the orders list and UI
+        orders = await OrderService.Read();
+        filteredOrders = orders;
+        FilterOrders(); // Assuming this method exists to apply any filtering
+        StateHasChanged();
+    }
+    private void DismissOverdueAlert()
+    {
+        showOverdueAlert = false;
+        overdueMessage = "";
+        StateHasChanged();
+    }
+    private int GetReportCountForStore(Order order)
+    {
+        return reports?.Count(r => r.Order?.Store.Id == order.Store.Id) ?? 0;
+    }
+    private int GetReportCountForClient(Order order)
+    {
+        return reports?.Count(r => r.Order?.Client.Id == order.Client.Id) ?? 0;
+    }
+
+    private async void NavigateToReportsClient(Order order)
+    {
+        UserStateService.selectedStoreId = order.Client.Id; // Store the client ID
+        await SessionStorageService.SetItemAsync("SelectedClientId", order.Client.Id.ToString());
+        await Task.Delay(100);
+        Navigation.NavigateTo("/reports");
+    }
+    private async void NavigateToReportsStore(Order order)
+    {
+        UserStateService.selectedStoreId = order.Store.Id; // Store the client ID
+        await SessionStorageService.SetItemAsync("selectedStoreId", order.Store.Id.ToString());
+        await Task.Delay(100);
+        Navigation.NavigateTo("/reports");
+    }
+    private async void NavigateToUpdateStores(int storeId)
+    {
+        UserStateService.HighlightedStoreId = storeId;
+        await SessionStorageService.SetItemAsync("highlightedStoreId", storeId.ToString());
+        await Task.Delay(100);
+        Navigation.NavigateTo("/updateStores");
+    }
+}
+@code {
+    // Event handler for client filter change
+    private void OnClientFilterChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int clientId))
+        {
+            selectedClientId = clientId;
+            FilterOrders();
+        }
+    }
+
+    private void OnStatusFilterChanged(ChangeEventArgs e)
+    {
+        selectedStatus = e.Value?.ToString() ?? "";
+        FilterOrders();
+    }
+    private void OnStoreFilterChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int storeId))
+        {
+            selectedStoreId = storeId;
+            FilterOrders();
+        }
+    }
+    private void OnStartDateFilterChanged(ChangeEventArgs e)
+    {
+        if (e.Value is DateTime date)
+        {
+            filterStartDate = date;
+        }
+        FilterOrders();
+    }
+
+    private void OnEndDateFilterChanged(ChangeEventArgs e)
+    {
+        if (e.Value is DateTime date)
+        {
+            filterEndDate = date;
+        }
+        FilterOrders();
+    }
+
+    // Central method to apply all filters, building a new list each time
+    private void FilterOrders()
+    {
+        filteredOrders = orders?.Where(o => IsOrderFilterOk(o)).ToList() ?? new List<Order>();
+        StateHasChanged();
+    }
+
+    // Helper method to check if an order passes all filters
+    private bool IsOrderFilterOk(Order order)
+    {
+        var today = DateTime.Today;
+
+        // Store filter
+        if (selectedStoreId != -1 && order?.Store?.Id != selectedStoreId)
+            return false;
+
+        // Client filter
+        if (selectedClientId != -1 && order.Client.Id != selectedClientId)
+            return false;
+
+        // Status filter
+        if (!string.IsNullOrEmpty(selectedStatus))
+        {
+            if (selectedStatus == "Active" && !(order.RentalStartDate <= today && order.RentalEndDate >= today && order.Confirmed == true))
+                return false;
+            if (selectedStatus == "Future" && !(order.RentalStartDate > today && order.Confirmed == true))
+                return false;
+            if (selectedStatus == "Past" && !(order.RentalEndDate < today && order.Confirmed == true))
+                return false;
+            if (selectedStatus == "Overdue" && !(order.Confirmed == null && order.RentalStartDate < today))
+                return false;
+            if (selectedStatus == "Confirmed" && order.Confirmed != true)
+                return false;
+            if (selectedStatus == "Rejected" && order.Confirmed != false)
+                return false;
+            if (selectedStatus == "Waiting" && !(order.Confirmed == null && order.RentalStartDate >= today)) 
+                return false;
+        }
+        // Start date filter
+        if (filterStartDate.HasValue && order.RentalStartDate < filterStartDate.Value)
+            return false;
+
+        // End date filter
+        if (filterEndDate.HasValue && order.RentalEndDate > filterEndDate.Value)
+            return false;
+
+        return true;
+    }
+
+    @code {
+        private void ResetFilters()
+        {
+            selectedClientId = -1;
+            selectedStoreId = -1; // Reset store filter to "All Stores"
+            selectedStatus = "";
+            filterStartDate = null;
+            filterEndDate = null;
+            FilterOrders(); // Apply the reset
+        }
+    }
+
+}

@@ -1,0 +1,286 @@
+﻿@page "/report/clients"
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject ClientService ClientService
+@inject ReportService ReportService
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+
+<link href="otherpages/graths/graths.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<div class="report-container">
+    <div class="report-header">
+        <h1>Client List Report</h1>
+        <p>Generated on @reportDate</p>
+    </div>
+    @if (uniqueCategories != null)
+    {
+        <div class="filter-section">
+            <div class="filter-row">
+                <label class="filter-label">Category:</label>
+                <InputSelect @bind-Value="selectedCategoryId" class="filter-input">
+                    <option value="">- All Categories -</option>
+                    @foreach (var cat in uniqueCategories)
+                    {
+                        <option value="@(cat.Id.ToString())">@cat.Name</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="filter-row">
+                <label class="filter-label">Show:</label>
+                <InputSelect @bind-Value="selectedFilter" class="filter-input">
+                    <option value="All">All Clients</option>
+                    <option value="Top10">Top 10 Clients by Reports</option>
+                    <option value="Top15">Top 15 Clients by Reports</option>
+                    <option value="Top20">Top 20 Clients by Reports</option>
+                </InputSelect>
+            </div>
+            @if (selectedFilter != "All")
+            {
+                <div class="filter-row">
+                    <label class="filter-label">Show Number of Reports:</label>
+                    <input type="checkbox" @bind="showReportCount" />
+                </div>
+            }
+            <button class="reset-button" @onclick="ResetFilters">Reset Filters</button>
+        </div>
+    }
+    <button class="print-button" @onclick="PrintReport">Print Report</button>
+    @if (clients != null)
+    {
+        <p class="page-message">@pageMessage</p>
+        <div class="store-count">Number of clients: @((filteredClients ?? clients).Count)</div>
+        <table class="store-table">
+            <thead>
+                <tr>
+                    @foreach (Column curColumn in new[] { Column.CompanyName, Column.Url, Column.Email, Column.Category, Column.ClientNumber })
+                    {
+                        <th @onclick="() => Sort(curColumn)">@(GetColumnName(curColumn))</th>
+                    }
+                    @if (selectedFilter != "All" && showReportCount)
+                    {
+                        <th @onclick="() => Sort(Column.ReportCount)">Number of Reports</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var client in filteredClients ?? clients)
+                {
+                    <tr>
+                        <td>@client.Name</td>
+                        <td><a href="@client.Url" target="_blank" alt="Url">@client.Url</a></td>
+                        <td>@client.Email</td>
+                        <td>@(client.Category?.Name ?? "N/A")</td>
+                        <td>C_@(client.Id.ToString("D3"))</td>
+                        @if (selectedFilter != "All" && showReportCount)
+                        {
+                            <td>@reportCounts[client.Id]</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private enum Column
+    {
+        CompanyName,
+        Url,
+        Email,
+        Category,
+        ClientNumber,
+        ReportCount
+    }
+
+    private List<Client> clients;
+    private List<Client> filteredClients;
+    private Column currentSortColumn = Column.CompanyName;
+    private bool isAscending = true;
+    private string pageMessage = "";
+    private string reportDate;
+    private List<Category> uniqueCategories;
+    private Dictionary<int, int> reportCounts;
+
+    private int? _selectedCategoryId;
+    private int? selectedCategoryId
+    {
+        get => _selectedCategoryId;
+        set
+        {
+            if (_selectedCategoryId != value)
+            {
+                _selectedCategoryId = value;
+                ApplyFilters();
+            }
+        }
+    }
+
+    private string _selectedFilter = "All";
+    private string selectedFilter
+    {
+        get => _selectedFilter;
+        set
+        {
+            if (_selectedFilter != value)
+            {
+                _selectedFilter = value;
+                ApplyFilters();
+            }
+        }
+    }
+
+    private bool showReportCount = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SetDefaults();
+        Sort(currentSortColumn);
+    }
+
+    private async Task SetDefaults()
+    {
+        clients = await ClientService.Read();
+        uniqueCategories = clients.Select(c => c.Category)
+                                 .Where(c => c != null)
+                                 .GroupBy(c => c.Id)
+                                 .Select(g => g.First())
+                                 .OrderBy(c => c.Name)
+                                 .ToList();
+        filteredClients = null;
+        pageMessage = "";
+        reportDate = DateTime.Now.ToString("MMMM dd, yyyy");
+
+        var currentYear = DateTime.Now.Year;
+        var allReports = await ReportService.Read();
+        var reports = allReports.Where(r => r.DateReport.Year == currentYear).ToList();
+        reportCounts = reports.GroupBy(r => r.Order.Client.Id)
+                              .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    private void ApplyFilters()
+    {
+        if (clients == null) return;
+
+        var filtered = clients.AsEnumerable();
+
+        if (selectedCategoryId.HasValue)
+        {
+            filtered = filtered.Where(c => c.Category?.Id == selectedCategoryId.Value);
+        }
+
+        if (selectedFilter != "All")
+        {
+            int N = selectedFilter switch
+            {
+                "Top10" => 10,
+                "Top15" => 15,
+                "Top20" => 20,
+                _ => 0
+            };
+            filteredClients = filtered.Where(c => reportCounts.ContainsKey(c.Id))
+                                      .OrderByDescending(c => reportCounts[c.Id])
+                                      .Take(N)
+                                      .ToList();
+        }
+        else
+        {
+            filteredClients = filtered.ToList();
+        }
+
+        if (selectedFilter == "All" || !showReportCount)
+        {
+            if (currentSortColumn == Column.ReportCount)
+            {
+                currentSortColumn = Column.CompanyName;
+                isAscending = true;
+            }
+        }
+
+        Sort(currentSortColumn);
+        pageMessage = "Filters applied";
+        StateHasChanged();
+    }
+
+    private void Sort(Column curColumn)
+    {
+        if (curColumn == Column.Url || curColumn == Column.Email)
+            return;
+        if (currentSortColumn == curColumn)
+        {
+            isAscending = !isAscending;
+        }
+        else
+        {
+            currentSortColumn = curColumn;
+            isAscending = true;
+        }
+
+        var targetList = filteredClients ?? clients;
+        switch (currentSortColumn)
+        {
+            case Column.CompanyName:
+                targetList = isAscending ? targetList.OrderBy(c => c.Name).ToList() : targetList.OrderByDescending(c => c.Name).ToList();
+                pageMessage = isAscending ? "By Company Name ⬆" : "By Company Name ⬇";
+                break;
+            case Column.Url:
+                targetList = isAscending ? targetList.OrderBy(c => c.Url).ToList() : targetList.OrderByDescending(c => c.Url).ToList();
+                pageMessage = isAscending ? "By URL ⬆" : "By URL ⬇";
+                break;
+            case Column.Email:
+                targetList = isAscending ? targetList.OrderBy(c => c.Email).ToList() : targetList.OrderByDescending(c => c.Email).ToList();
+                pageMessage = isAscending ? "By Email ⬆" : "By Email ⬇";
+                break;
+            case Column.Category:
+                targetList = isAscending ? targetList.OrderBy(c => c.Category?.Name ?? "").ToList() : targetList.OrderByDescending(c => c.Category?.Name ?? "").ToList();
+                pageMessage = isAscending ? "By Category ⬆" : "By Category ⬇";
+                break;
+            case Column.ClientNumber:
+                targetList = isAscending ? targetList.OrderBy(c => c.Id).ToList() : targetList.OrderByDescending(c => c.Id).ToList();
+                pageMessage = isAscending ? "By Client Number ⬆" : "By Client Number ⬇";
+                break;
+            case Column.ReportCount:
+                targetList = isAscending
+                    ? targetList.OrderBy(c => reportCounts.TryGetValue(c.Id, out var count) ? count : 0).ToList()
+                    : targetList.OrderByDescending(c => reportCounts.TryGetValue(c.Id, out var count) ? count : 0).ToList();
+                pageMessage = isAscending ? "By Number of Reports ⬆" : "By Number of Reports ⬇";
+                break;
+        }
+
+        if (filteredClients != null)
+            filteredClients = targetList;
+        else
+            clients = targetList;
+
+        StateHasChanged();
+    }
+
+    private string GetColumnName(Column column)
+    {
+        return column switch
+        {
+            Column.CompanyName => "Company Name",
+            Column.Url => "URL",
+            Column.Email => "Email",
+            Column.Category => "Category",
+            Column.ClientNumber => "Client Number",
+            Column.ReportCount => "Number of Reports",
+            _ => column.ToString()
+        };
+    }
+
+    private async Task PrintReport()
+    {
+        await JSRuntime.InvokeVoidAsync("window.print");
+    }
+
+    private void ResetFilters()
+    {
+        selectedCategoryId = null;
+        selectedFilter = "All";
+        showReportCount = false;
+        filteredClients = null;
+        pageMessage = "Filters reset";
+        Sort(currentSortColumn);
+    }
+}

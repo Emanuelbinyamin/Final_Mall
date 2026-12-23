@@ -1,0 +1,57 @@
+﻿@inherits LayoutComponentBase
+
+@using Clients.Model
+@using Clients.Blazor.Services
+@using System.ComponentModel.DataAnnotations;
+@inject NavigationManager Navigation
+@inject UserStateService UserStateService
+@inject ManagerService ManagerService
+@inject SessionStorageService SessionStorageService
+
+<link href="otherpages/managerview/mainM.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+
+@********************* -> Start navbar <- ******************** *@
+
+<!-- Navbar -->
+<nav class="navbar">
+    <div class="navbar-logo">
+        <NavLink href="/" class="nav-link" Match="NavLinkMatch.All">
+            <img src="images/logos/logo3.png" alt="RentBox Logo" class="logo-image" />
+
+
+        </NavLink>
+    </div>
+    <ul class="navbar-links">
+        <li><NavLink href="/managerHome" class="nav-link" Match="NavLinkMatch.Prefix">Main</NavLink></li>
+        <li><NavLink href="/rents" class="nav-link" Match="NavLinkMatch.Prefix">Rents</NavLink></li>
+        <li><NavLink href="/reports" class="nav-link" Match="NavLinkMatch.Prefix">Complaints</NavLink></li>
+        <li><NavLink href="/updateStores" class="nav-link" Match="NavLinkMatch.Prefix">Update</NavLink></li>
+    </ul>
+
+    <!-- Include the interactive button component here -->
+    <InteractiveButton />
+
+</nav>
+@********************* -> End the navbar <- ******************** *@
+<main>
+    @Body
+
+</main>
+
+
+
+<!-- FontAwesome for Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+
+@code {
+    private string activeSection = "";
+    private string welcomeMessage = "";
+
+    private Task SetActiveSection(string section)
+    {
+        activeSection = section;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+}

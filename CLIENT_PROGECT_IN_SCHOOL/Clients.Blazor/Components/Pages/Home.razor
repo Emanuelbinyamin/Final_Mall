@@ -1,0 +1,714 @@
+﻿@********************* -> Creator:  Emanuel binyamin ! <- ******************** *@
+@page "/"
+
+@inject IJSRuntime JSRuntime
+@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@using System.ComponentModel.DataAnnotations;
+@inject NavigationManager Navigation
+
+@inject UserStateService UserStateService
+@inject SessionStorageService SessionStorageService
+
+@inject ClientService ClientService
+@inject CategoryService CategoryService
+@inject ManagerService ManagerService
+@inject MallService MallService
+@inject StoreService StoreService
+@inject OrderService OrderService
+
+<link href="mainpagecss/home.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<link href="otherpages/login.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+@********************* -> Start of the code's body <- ******************** *@
+
+@********************* -> Start navbar <- ******************** *@
+<nav class="navbar">
+    <!-- Logo on the left -->
+    <div class="navbar-logo">
+        <a href="#hero" @onclick='() => SetActiveSection("")'>
+            <img src="images/logos/logo3.png" alt="RentBox Logo" class="logo-image" />
+            <span class="logo-text">@welcomeMessage RentBox</span>
+        </a>
+    </div>
+    <ul class="navbar-links">
+        <li>
+            <a href="#about" class="nav-link @(activeSection == "about" ? "active" : "")" @onclick='() => SetActiveSection("about")'>About Us</a>
+        </li>
+        @if (UserStateService.IsLoggedIn)
+        {
+            <li>
+                <a href="#" class="nav-link" @onclick="Logout">Logout</a>
+            </li>
+        }
+        else
+        {
+            <li>
+                <a href="#registerUrl" class="nav-link @(activeSection == "register" ? "active" : "")" @onclick='() => SetActiveSection("register")'>Register</a>
+            </li>
+        }
+        <li>
+            <a href="#site-footer" class="nav-link @(activeSection == "Connect" ? "active" : "")" @onclick='() => SetActiveSection("Connect")'>Connect</a>
+        </li>
+    </ul>
+</nav>
+@********************* -> End the navbar <- ******************** *@
+
+<!-- Hero Section - navigates the users to their own accounts (including the manager) -->
+@if (Mall != null)
+{
+    <section class="hero" id="hero">
+        <h1 class="hero-title">Mall : "@Mall.MallName"</h1>
+        <h5 class="hero-subtitle">Awarded fancy Mall in @Mall.MallLocation, Israel</h5>
+        @if (curManager != null)
+        {
+            <a href="managerHome" class="hero-button">
+                <i class="fas fa-long-arrow-alt-right"></i> Manage Your Mall
+            </a>
+        }
+        else
+        {
+            <a href="order" class="hero-button">
+                <i class="fas fa-long-arrow-alt-right"></i> Make An Enquiry
+            </a>
+        }
+    </section>
+}
+<!-- End Hero Section -->
+
+@********************* -> Start the containers <- ******************** *@
+<!-- Main Content -->
+<br id="about" />
+@if (!managerExists || curManager != null)
+{
+    <!-- Mall Manager Features -->
+    <div class="container manager-section">
+        <h2 class="section-title">Your Mall, Your Empire</h2>
+        <p class="section-text">Craft, manage, and profit from your shopping masterpiece with tools designed for visionary mall managers.</p>
+        <div class="grid">
+            <div class="card">
+                <i class="fas fa-drafting-compass"></i>
+                <h3>Design Your Vision</h3>
+                <p>Shape your mall with precision—choose floors, add a gym or food court, and plan parking to create a retail haven.</p>
+            </div>
+            <div class="card">
+                <i class="fas fa-store-alt"></i>
+                <h3>Master Store Rentals</h3>
+                <p>Control every lease with ease: set store availability, track tenants, and watch your rental empire grow.</p>
+            </div>
+            <div class="card">
+                <i class="fas fa-chart-pie"></i>
+                <h3>Unlock Profit Insights</h3>
+                <p>Dive into rich analytics—monitor rental income, occupancy trends, and tenant success to maximize your returns.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Additional Manager Tools -->
+    <div class="container manager-section">
+        <h2 class="section-title">Elevate Your Management Game</h2>
+        <p class="section-text">Stay ahead with advanced features that streamline operations and boost efficiency.</p>
+        <div class="grid">
+            <div class="card">
+                <i class="fas fa-wrench"></i>
+                <h3>Maintenance Made Simple</h3>
+                <p>Schedule upkeep, plan upgrades, and keep your mall pristine with effortless tools.</p>
+            </div>
+            <div class="card">
+                <i class="fas fa-users"></i>
+                <h3>Engage Your Tenants</h3>
+                <p>Connect with retailers, share updates, and resolve queries through a seamless platform.</p>
+            </div>
+            <div class="card">
+                <i class="fas fa-shield-alt"></i>
+                <h3>Safeguard Your Success</h3>
+                <p>Ensure compliance and security with oversight tools that protect your mall’s legacy.</p>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Retailer Features -->
+    <div class="container retailer-section">
+        <h2 class="section-title">Your Storefront Awaits</h2>
+        <p class="section-text">Find, rent, and thrive in the perfect retail space tailored to your business dreams.</p>
+        <div class="grid">
+            <div class="card">
+                <i class="fas fa-search-location"></i>
+                <h3>Discover Your Spot</h3>
+                <p>Explore stores with smart filters—size, location, or foot traffic—to match your brand’s vibe.</p>
+            </div>
+            <div class="card">
+                <i class="fas fa-clipboard-list"></i>
+                <h3>Manage Rentals Effortlessly</h3>
+                <p>Track leases, payments, and renewals in one place, with reminders to keep you on top.</p>
+            </div>
+            <div class="card">
+                <i class="fas fa-tools"></i>
+                <h3>Support at Your Fingertips</h3>
+                <p>Report issues, request fixes, and get help fast to keep your store running smoothly.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Additional Retailer Benefits -->
+    <div class="container retailer-section">
+        <h2 class="section-title">Grow Smarter, Sell Bigger</h2>
+        <p class="section-text">Unlock tools and opportunities to elevate your retail presence and profits.</p>
+        <div class="grid">
+            <div class="card">
+                <i class="fas fa-chart-line"></i>
+                <h3>Track Your Triumph</h3>
+                <p>See how your store performs with sales trends, footfall data, and growth insights.</p>
+            </div>
+            <div class="card">
+                <i class="fas fa-ad"></i>
+                <h3>Boost Your Brand</h3>
+                <p>Use built-in marketing tools to draw crowds and shine in the mall spotlight.</p>
+            </div>
+            <div class="card">
+                <i class="fas fa-handshake"></i>
+                <h3>Connect & Collaborate</h3>
+                <p>Partner with retailers and join mall events to amplify your reach and revenue.</p>
+            </div>
+        </div>
+    </div>
+}
+@********************* -> End Containers <- ******************** *@
+
+<!-- Start Log-in/Sign-up Section -->
+@if (welcomeMessage == "")
+{
+    <br id="registerUrl" />
+    <section id="register" class="royal-register">
+        @if (isShowPageMessage)
+        {
+            <div class="royal-backdrop">
+                <div class="royal-confirmation-dialog">
+                    <h1 class="royal-confirmation-text">@pageMessage</h1>
+                    <div class="royal-button-group">
+                        <button class="royal-confirm-button" @onclick="ClearMessage">Close</button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (isLogin)
+        {
+            <EditForm Model="@loginModel" OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
+                <h2 class="royal-section-title"><button type="submit">@(isLogin ? "Login" : "Sign-Up")</button></h2>
+                <div class="royal-form-group">
+                    <label class="royal-label" for="login-name">Name</label>
+                    <InputText id="login-name" @bind-Value="loginModel.LoginName" class="royal-input" placeholder=" " />
+                </div>
+
+                <div class="royal-form-group">
+                    <label class="royal-label" for="login-email">Email</label>
+                    <InputText id="login-email" @bind-Value="loginModel.LoginEmail" class="royal-input" placeholder=" " />
+                </div>
+
+                <!-- Password input with show/hide -->
+                <div class="royal-password-wrapper">
+                    <InputText id="login-password" @bind-Value="loginModel.LoginPassword" placeholder="Password" type="@passwordInputType" class="royal-input" />
+                    <button type="button" class="royal-toggle-password" @onclick="TogglePasswordVisibility">
+                        @passwordIcon
+                    </button>
+                </div>
+
+
+                <ValidationSummary />
+                <hr class="royal-divider" />
+                @if (Mall != null)
+                {
+                    <p class="royal-switch-mode">
+                        Don't have an account? <span @onclick="ShowSignUp">Sign Up</span>
+                    </p>
+                }
+
+            </EditForm>
+        }
+        else
+        {
+            @* SIGN UP FOR MANAGER *@
+            @if (!managerExists)
+            {
+                <EditForm Model="editManager" OnValidSubmit="SaveManager">
+                    <h2 class="royal-section-title"><button type="submit">@(isLogin ? "Login" : "Sign-Up")</button></h2>
+                    <div class="manager-form">
+                        <DataAnnotationsValidator />
+
+                        <InputText @bind-Value="editManager.Name" placeholder="Manager's Name" class="royal-input" />
+                        <InputText @bind-Value="editManager.Email" placeholder="Email" class="royal-input" />
+
+                        <!-- Password input with show/hide -->
+                        <div class="royal-password-wrapper">
+                            <InputText @bind-Value="editManager.Password" placeholder="Password" type="@passwordInputType" class="royal-input" />
+                            <button type="button" class="royal-toggle-password" @onclick="TogglePasswordVisibility">
+                                @passwordIcon
+                            </button>
+                        </div>
+                        <ValidationSummary />
+
+                        <hr class="royal-divider" />
+                        <p class="royal-switch-mode">Already have an account? <span @onclick="ShowLogin">Login</span></p>
+                    </div>
+                </EditForm>
+            }
+            @* SIGN UP FOR CLIENT *@
+            else if (Mall != null)
+            {
+                @if (companies != null && categories != null)
+                {
+                    <EditForm Model="editClient" OnValidSubmit="SaveClient">
+                        <h2 class="royal-section-title"><button type="submit">@(isLogin ? "Login" : "Sign-Up")</button></h2>
+                        <div class="client-form">
+                            <DataAnnotationsValidator />
+
+                            <!-- Row 1: Email and Password -->
+                            <div class="client-row">
+                                <InputText @bind-Value="editClient.Email" placeholder="Email" class="royal-input" />
+
+                                <div class="royal-password-wrapper">
+                                    <InputText @bind-Value="editClient.Password" placeholder="Password" type="@passwordInputType" class="royal-input" />
+                                    <button type="button" class="royal-toggle-password" @onclick="TogglePasswordVisibility">
+                                        @passwordIcon
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Row 2: Category and Company selects -->
+                            <div class="client-row">
+                                <div class="royal-select-wrapper">
+                                    <label class="royal-label">Select a category</label>
+                                    <InputSelect @bind-Value="selectedCategoryId" class="royal-select">
+                                        <option value="-1" disabled selected>Choose a category</option>
+                                        @foreach (var category in categories)
+                                        {
+                                            <option value="@category.Id">ID: @category.Id, Name: @category.Name</option>
+                                        }
+                                    </InputSelect>
+                                    @foreach (var category in categories)
+                                        if (category.Id == selectedCategoryId) editClient.Category = category;
+                                </div>
+
+                                <div class="royal-select-wrapper">
+                                    <label class="royal-label" for="companyName">Company Name</label>
+                                    <InputText id="companyName" @bind-Value="companyName" class="royal-input" placeholder="Your company name" />
+
+                                </div>
+                            </div>
+
+                            @if (moreValidations.Count > 0)
+                            {
+                                <ul class="royal-validation-list">
+                                    @for (int i = 0; i < moreValidations.Count; i++)
+                                    {
+                                        <li class="royal-validation-message">@moreValidations[i]</li>
+                                    }
+                                </ul>
+                            }
+                            <ValidationSummary />
+                            <hr class="royal-divider" />
+                            <p class="royal-switch-mode">Already have an account? <span @onclick="ShowLogin">Login</span></p>
+                        </div>
+                    </EditForm>
+                }
+                else
+                {
+                    <div class="royal-loading">
+                        <div class="message">
+                            Please wait while we prepare your experience...
+                        </div>
+                    </div>
+                }
+            }
+        }
+    </section>
+
+}
+@********************* ->   End Registration Section <- ******************** *@
+<!-- End Log-in/Sign-up  Section -->
+<!-- Start Footer Section -->
+<footer id="site-footer">
+    <div class="footer-container">
+        <div class="footer-logo">
+            <h2 class="brand-title">
+                <a href="#hero" @onclick='() => SetActiveSection("")'>
+                    <img class="logo-icon" src="images/logos/logo7.png" />
+                    RentBox
+                    <img class="logo-icon" src="images/logos/logo7.png" />
+                </a>
+            </h2>
+        </div>
+        <nav class="footer-nav">
+            <a href="#about" class=" @(activeSection == "about" ? "active" : "")" @onclick='() => SetActiveSection("about")'>About Us</a>
+            <a href="#registerUrl" class=" @(activeSection == "register" ? "active" : "")" @onclick='() => SetActiveSection("register")'>Register</a>
+        </nav>
+        <div class="footer-social">
+            <a href="https://github.com/Emanuelbinyamin" target="_blank"><i class="fab fa-github"></i></a>
+            <a href="https://www.linkedin.com/in/be-sharper/" target="_blank"><i class="fab fa-linkedin"></i></a>
+            <a href="https://www.chess.com/member/digamergames" target="_blank"><i class="fas fa-chess"></i></a>
+            <a href="https://www.youtube.com/channel/UCpf5Zk1wBOC41uKUhfgfrqQ" target="_blank"><i class="fab fa-youtube"></i></a>
+
+        </div>
+
+    </div>
+    <div class="footer-bottom">
+        <p>Copyright © 2025 Mall | Powered by Emanuel Binyamin</p>
+    </div>
+</footer>
+<!-- End Footer Section -->
+<!-- Awesome Fonts for Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+
+@********************* -> End the code's body <- ******************** *@
+@********************* -> Start The Real Code: <- ******************** *@
+@code {
+    private string activeSection = "";
+    private string welcomeMessage = "";
+    private Task SetActiveSection(string section)
+    {
+        activeSection = section;
+        StateHasChanged(); // Update the UI after state change
+        return Task.CompletedTask; // Return a Task to ensure proper async handling
+    }
+}
+
+@code {
+    private List<Order>? Orders;
+    public string Email { get; set; }
+    public Client curClient;
+    public Manager curManager;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            if (!UserStateService.IsLoggedIn)
+            {
+                var email = await SessionStorageService.GetItemAsync("userEmail");
+                var roleString = await SessionStorageService.GetItemAsync("userRole");
+
+                if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(roleString) && Enum.TryParse<UserRole>(roleString, out var role))
+                {
+                    UserStateService.Email = email;
+                    UserStateService.Role = role;
+                }
+            }
+
+            // Set welcome message based on user role
+            if (UserStateService.IsLoggedIn)
+            {
+                Email = UserStateService.Email;
+                var role = UserStateService.Role.Value;
+                if (role == UserRole.Client)
+                {
+                    curClient = await ClientService.GetByEmail(Email);
+                    welcomeMessage = $"Welcome {curClient.Name}, To ";
+                }
+                else if (role == UserRole.Manager)
+                {
+                    curManager = await ManagerService.GetByEmail(Email);
+                    welcomeMessage = $"Hey! Manager: {curManager.Name}, From ";
+                }
+            }
+
+            StateHasChanged();
+        }
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        await SetDefaults();
+        await UpdateAllStoreStatuses(DateTime.Today);
+    }
+    private async Task UpdateAllStoreStatuses(DateTime currentDate)
+    {
+        var stores = await StoreService.Read();
+
+        foreach (var store in stores)
+        {
+            await UpdateStoreStatus(store, currentDate);
+        }
+    }
+    private async Task UpdateStoreStatus(Store store, DateTime currentDate)
+    {
+        // Fetch all rental periods (Orders) for this store
+        var orders = Orders.Where(o => o.Store.Id == store.Id).ToList();
+
+        // Check if the store is currently rented (any rental period includes today)
+        bool isCurrentlyRented = orders.Any(os => os.RentalStartDate <= currentDate && os.RentalEndDate >= currentDate);
+
+        if (!isCurrentlyRented)
+        {
+            // If not currently rented, ensure the status is Available
+            if (store.status != Store.Status.Available)
+            {
+                store.status = Store.Status.Available;
+                await StoreService.Update(store);
+            }
+        }
+
+    }
+}
+
+@code {
+    // Flag to show either login or sign-up form.
+    private bool isLogin = true;
+
+    private LoginModel loginModel = new LoginModel();
+
+    private void ShowLogin()
+    {
+        isLogin = true; ClearForm();
+    }
+
+    private void ShowSignUp()
+    {
+        isLogin = false; ClearForm();
+    }
+
+    // Password visibility variables
+    private bool isPasswordVisible = false;
+    private string passwordInputType => isPasswordVisible ? "text" : "password";
+    private string passwordIcon => isPasswordVisible ? "🙈" : "👁️"; // Use different icons for visibility states
+
+    private void TogglePasswordVisibility()
+    {
+        isPasswordVisible = !isPasswordVisible;
+    }
+
+    private async void HandleLogin()
+    {
+        var manager = await ManagerService.GetByEmail(loginModel.LoginEmail);
+        var client = await ClientService.GetByEmail(loginModel.LoginEmail);
+
+        if (manager != null && manager.Password == loginModel.LoginPassword && manager.Name == loginModel.LoginName)
+        {
+            UserStateService.Email = manager.Email;
+            UserStateService.Role = UserRole.Manager;
+            await SessionStorageService.SetItemAsync("userEmail", manager.Email);
+            await SessionStorageService.SetItemAsync("userRole", UserRole.Manager.ToString());
+            await Task.Delay(100); // Ensure JS interop completes
+            Navigation.NavigateTo(Mall == null ? "/createmall" : "/managerHome");
+        }
+        else if (client != null && client.Password == loginModel.LoginPassword && client.Name == loginModel.LoginName)
+        {
+            UserStateService.Email = client.Email;
+            UserStateService.Role = UserRole.Client;
+            await SessionStorageService.SetItemAsync("userEmail", client.Email);
+            await SessionStorageService.SetItemAsync("userRole", UserRole.Client.ToString());
+            await Task.Delay(100); // Ensure JS interop completes
+            Navigation.NavigateTo("/order");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Invalid email or password or name.");
+        }
+    }
+    private async Task Logout()
+    {
+        UserStateService.Email = null;
+        UserStateService.Role = null;
+        await SessionStorageService.RemoveItemAsync("userEmail");
+        await SessionStorageService.RemoveItemAsync("userRole");
+        StateHasChanged(); // Force UI update before navigation
+        Navigation.NavigateTo("/", true);
+    }
+}
+
+@code {
+    private Manager editManager = new Manager();
+
+    private async void SaveManager()
+    {
+        moreValidations = new List<string>();
+        // Check if email exists in Manager or Client tables
+        var existingManagerWithEmail = await ManagerService.GetByEmail(editManager.Email);
+        var existingClientWithEmail = await ClientService.GetByEmail(editManager.Email);
+        if (existingManagerWithEmail != null || existingClientWithEmail != null)
+        {
+            moreValidations.Add("Email is already registered.");
+        }
+        // Check if password exists in Manager or Client tables
+        var existingManagerWithPassword = await ManagerService.GetByPassword(editManager.Password);
+        var existingClientWithPassword = await ClientService.GetByPassword(editManager.Password);
+        if (existingManagerWithPassword != null || existingClientWithPassword != null)
+        {
+            moreValidations.Add("Password is already in use.");
+        }
+        if (moreValidations.Count > 0)
+        {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        if (editManager.Id == 0)
+        {
+            if (await ManagerService.Create(editManager))
+            {
+                UserStateService.Email = editManager.Email;
+                UserStateService.Role = UserRole.Manager;
+                await SessionStorageService.SetItemAsync("userEmail", editManager.Email);
+                await SessionStorageService.SetItemAsync("userRole", UserRole.Manager.ToString());
+                isShowPageMessage = true; pageMessage = "Manager was added";
+                await Task.Delay(100); // Ensure JS interop completes
+                Navigation.NavigateTo("/createmall");
+            }
+            else
+            { isShowPageMessage = true; pageMessage = "Error addind Manager"; }
+        }
+
+        ClearForm();
+        ShowLogin();
+        await InvokeAsync(StateHasChanged); // Ensure the UI is updated
+    }
+
+}
+
+@code {
+    private List<Company>? companies;
+    private List<Category>? categories;
+    int selectedCategoryId = -1;
+    private string companyName = "";
+    private List<Mall> Malls { get; set; } = new();
+    private Mall Mall { get; set; } = new();
+
+    private Client editClient = new Client();
+
+    private List<Manager>? managers;
+    private bool managerExists = false;
+
+    private bool isShowPageMessage = false;
+    private string pageMessage = "";
+
+    private List<string> moreValidations = new List<string>();
+
+
+    private async Task LoadClients()
+    {
+        await SetDefaults();
+        // Reset input editClient
+        ClearForm();
+        await InvokeAsync(StateHasChanged); 
+    }
+
+
+    private void ClearMessage()
+    {
+        isShowPageMessage = false;
+        pageMessage = "";
+    }
+
+    protected async Task SetDefaults()
+    {
+        Malls = await MallService.Read();
+        Mall = Malls.LastOrDefault();
+        managers = await ManagerService.Read();
+        managerExists = managers.Count > 0;
+        isLogin = managerExists;
+        ///
+        /******************** -> Start the category select <- ******************** */
+        // Fetch all categories initially
+        var allCategories = await CategoryService.Read();
+        // Fetch all stores from the store database
+        var stores = await StoreService.Read();
+        // Get distinct category IDs from stores
+        var availableCategoryIds = stores
+            .SelectMany(store => new[] { store.Category1?.Id, store.Category2?.Id, store.Category3?.Id })
+            .Where(id => id != null)
+            .Distinct()
+            .ToList();
+        // Filter categories to only those assigned to at least one store
+        categories = allCategories
+            .Where(category => availableCategoryIds.Contains(category.Id))
+            .ToList(); companies = await ClientService.GetAllCompaniesAsync();
+        /******************** -> End the category select <- ******************** */
+        ///
+        Orders = await OrderService.Read();
+
+        moreValidations = new List<string>();
+    }
+    private void ClearForm()
+    {
+        editManager = new Manager();
+        editClient = new Client();
+        isPasswordVisible = false;
+        selectedCategoryId = -1;
+    }
+    private async void SaveClient()
+    {
+        moreValidations = new List<string>();
+
+        // Check if email exists in Manager or Client tables
+        var existingManagerWithEmail = await ManagerService.GetByEmail(editClient.Email);
+        var existingClientWithEmail = await ClientService.GetByEmail(editClient.Email);
+        if (existingManagerWithEmail != null || existingClientWithEmail != null)
+        {
+            moreValidations.Add("Email is already registered.");
+        }
+
+        // Check if password exists in Manager or Client tables
+        var existingManagerWithPassword = await ManagerService.GetByPassword(editClient.Password);
+        var existingClientWithPassword = await ClientService.GetByPassword(editClient.Password);
+        if (existingManagerWithPassword != null || existingClientWithPassword != null)
+        {
+            moreValidations.Add("Password is already in use.");
+        }
+
+        if (selectedCategoryId < 1) moreValidations.Add("Category is required");
+
+
+        foreach (var category in categories)
+        {
+            if (category.Id == selectedCategoryId)
+            {
+                editClient.Category = category;
+            }
+        }
+        if (!companies.Any(c => c.Name.Equals(companyName, StringComparison.OrdinalIgnoreCase)))
+        {
+            moreValidations.Add("Company not found.");
+        }
+        else
+        {
+            var matchedCompany = companies.First(c => c.Name.Equals(companyName, StringComparison.OrdinalIgnoreCase));
+            editClient.Name = matchedCompany.Name;
+            editClient.Url = matchedCompany.Url;
+
+            // Check if a client with this company name already exists
+            var existingClientWithName = await ClientService.GetByName(editClient.Name);
+            if (existingClientWithName != null)
+            {
+                moreValidations.Add("A client with this company name already exists.");
+            }
+        }
+
+        if (moreValidations.Count > 0)// before the saving!!
+        {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        if (editClient.Id == 0)
+        {
+            if (await ClientService.Create(editClient))
+            {
+                UserStateService.Email = editClient.Email;
+                UserStateService.Role = UserRole.Client;
+                await SessionStorageService.SetItemAsync("userEmail", editClient.Email);
+                await SessionStorageService.SetItemAsync("userRole", UserRole.Client.ToString());
+                isShowPageMessage = true; pageMessage = "Client was added";
+                await Task.Delay(100); // Ensure JS interop completes
+                Navigation.NavigateTo("/order");
+            }
+            else
+            { isShowPageMessage = true; pageMessage = "Error addind Client"; }
+        }
+
+        ShowLogin();
+        await LoadClients(); // Load clients after creating a new one
+
+    }
+
+}

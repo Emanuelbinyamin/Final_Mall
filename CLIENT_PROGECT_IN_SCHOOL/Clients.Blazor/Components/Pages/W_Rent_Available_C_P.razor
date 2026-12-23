@@ -1,0 +1,336 @@
+﻿@page "/report/AllCharts"
+@using Clients.Model
+@using Clients.Blazor.Services
+@inject StoreService StoreService
+
+<div class="container">
+    <hr /><hr />
+    <!-- First Row: Two Pie Charts -->
+    <div class="row">
+        <!-- Available Stores Pie Chart -->
+        <div class="col-md-6">
+            <h3 class="text-center">Available Stores by Floor (Pie)</h3>
+            <svg width="@ChartWidth" height="@ChartHeight">
+                @if (AvailableData != null && AvailableData.Count > 0)
+                {
+                    double total = AvailableData.Values.Sum();
+                    double startAngle = 0;
+
+                    @foreach (var item in AvailableData)
+                    {
+                        double sliceAngle = 360 * item.Value / total;
+                        double endAngle = startAngle + sliceAngle;
+
+                        double midAngleRad = (startAngle + endAngle) / 2 * Math.PI / 180;
+                        double labelX = ChartWidth / 2 + LabelRadius * Math.Cos(midAngleRad);
+                        double labelY = ChartHeight / 2 + LabelRadius * Math.Sin(midAngleRad);
+
+                        string pathData = PieSlice(ChartWidth / 2, ChartHeight / 2, Radius, startAngle, endAngle);
+                        string sliceColor = FloorColors[item.Key];
+
+                        <path d="@pathData" fill="@sliceColor" stroke="white" stroke-width="2" />
+                        <>
+                        <text x="@labelX" y="@labelY" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="black">
+                                @item.Key (@item.Value / @GetTotalStoresForFloor(item.Key))
+                        </text></>
+                        startAngle = endAngle;
+                    }
+                }
+                else
+                {
+                    <>
+                    <text x="@(ChartWidth / 2)" y="@(ChartHeight / 2)" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="black">
+                        No available stores data available.
+                    </text></>
+                }
+            </svg>
+        </div>
+
+        <!-- Rented Stores Pie Chart -->
+        <div class="col-md-6">
+            <h3 class="text-center">Rented Stores by Floor (Pie)</h3>
+            <svg width="@ChartWidth" height="@ChartHeight">
+                @if (RentedData != null && RentedData.Count > 0)
+                {
+                    double total = RentedData.Values.Sum();
+                    double startAngle = 0;
+
+                    @foreach (var item in RentedData)
+                    {
+                        double sliceAngle = 360 * item.Value / total;
+                        double endAngle = startAngle + sliceAngle;
+
+                        double midAngleRad = (startAngle + endAngle) / 2 * Math.PI / 180;
+                        double labelX = ChartWidth / 2 + LabelRadius * Math.Cos(midAngleRad);
+                        double labelY = ChartHeight / 2 + LabelRadius * Math.Sin(midAngleRad);
+
+                        string pathData = PieSlice(ChartWidth / 2, ChartHeight / 2, Radius, startAngle, endAngle);
+                        string sliceColor = FloorColors[item.Key];
+
+                        <path d="@pathData" fill="@sliceColor" stroke="white" stroke-width="2" />
+                        <>
+                        <text x="@labelX" y="@labelY" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="black">
+                                @item.Key (@item.Value / @GetTotalStoresForFloor(item.Key))
+                        </text></>
+                        startAngle = endAngle;
+                    }
+                }
+                else
+                {
+                    <>
+                    <text x="@(ChartWidth / 2)" y="@(ChartHeight / 2)" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="black">
+                        No rented stores data available.
+                    </text></>
+                }
+            </svg>
+        </div>
+    </div>
+    <hr />
+    <!-- Second Row: Two Bar Charts -->
+    <div class="row mt-4">
+        <!-- Available Stores Bar Chart -->
+        <div class="col-md-6">
+            <h3 class="text-center">Available Stores by Floor (Bar)</h3>
+            <div style="overflow-x: auto;">
+                <svg width="@ChartWidth" height="@BarChartHeight">
+                    @if (AllFloors != null && AllFloors.Count > 0)
+                    {
+                        @for (int i = 0; i < AllFloors.Count; i++)
+                        {
+                            string floor = AllFloors[i];
+                            int count = AvailableData.ContainsKey(floor) ? AvailableData[floor] : 0;
+                            double height = MaxCountAvailable > 0 ? (count / (double)MaxCountAvailable) * (BarChartHeight - 40) : 0;
+                            int x = i * (BarWidth + BarSpacing) + ChartPadding;
+                            string barColor = FloorColors[floor];
+
+                            <rect x="@x" y="@(BarChartHeight - height - 20)" width="@BarWidth" height="@height" fill="@barColor" />
+                            <>
+                            <text x="@(x + BarWidth / 2)" y="@(BarChartHeight - height - 25)" text-anchor="middle" font-size="12" fill="@TextColor">
+                                    @count
+                            </text></>
+                            <>
+                            <text x="@(x + BarWidth / 2)" y="@(BarChartHeight - 5)" text-anchor="middle" font-size="12">
+                                    @floor
+                            </text></>
+                        }
+                    }
+                    else
+                    {
+                        <>
+                        <text x="@(ChartWidth / 2)" y="@(BarChartHeight / 2)" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="black">
+                            No floors data available for available stores.
+                        </text></>
+                    }
+                </svg>
+            </div>
+        </div>
+
+        <!-- Rented Stores Bar Chart -->
+        <div class="col-md-6">
+            <h3 class="text-center">Rented Stores by Floor (Bar)</h3>
+            <div style="overflow-x: auto;">
+                <svg width="@ChartWidth" height="@BarChartHeight">
+                    @if (AllFloors != null && AllFloors.Count > 0)
+                    {
+                        @for (int i = 0; i < AllFloors.Count; i++)
+                        {
+                            string floor = AllFloors[i];
+                            int count = RentedData.ContainsKey(floor) ? RentedData[floor] : 0;
+                            double height = MaxCountRented > 0 ? (count / (double)MaxCountRented) * (BarChartHeight - 40) : 0;
+                            int x = i * (BarWidth + BarSpacing) + ChartPadding;
+                            string barColor = FloorColors[floor];
+
+                            <rect x="@x" y="@(BarChartHeight - height - 20)" width="@BarWidth" height="@height" fill="@barColor" />
+                            <>
+                            <text x="@(x + BarWidth / 2)" y="@(BarChartHeight - height - 25)" text-anchor="middle" font-size="12" fill="@TextColor">
+                                    @count
+                            </text></>
+                            <>
+                            <text x="@(x + BarWidth / 2)" y="@(BarChartHeight - 5)" text-anchor="middle" font-size="12">
+                                    @floor
+                            </text></>
+                        }
+                    }
+                    else
+                    {
+                        <>
+                        <text x="@(ChartWidth / 2)" y="@(BarChartHeight / 2)" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="black">
+                            No floors data available for rented stores.
+                        </text></>
+                    }
+                </svg>
+            </div>
+        </div>
+    </div>
+    <hr />
+    <!-- Third Row: Overall Availability Pie Chart -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <h3 class="text-center">Overall Store Availability (Pie)</h3>
+            <div class="d-flex justify-content-center">
+                <svg width="@ChartWidth" height="@ChartHeight">
+                    @if (TotalData != null && TotalData.Count > 0)
+                    {
+                        double total = TotalData.Values.Sum();
+                        double startAngle = 0;
+
+                        @foreach (var item in TotalData)
+                        {
+                            double sliceAngle = 360 * item.Value / total;
+                            double endAngle = startAngle + sliceAngle;
+
+                            double midAngleRad = (startAngle + endAngle) / 2 * Math.PI / 180;
+                            double labelX = ChartWidth / 2 + LabelRadius * Math.Cos(midAngleRad);
+                            double labelY = ChartHeight / 2 + LabelRadius * Math.Sin(midAngleRad);
+
+                            string pathData = PieSlice(ChartWidth / 2, ChartHeight / 2, Radius, startAngle, endAngle);
+                            string sliceColor = item.Key == "Available" ? "#5C7285" : "#FF5733"; // Fixed colors for clarity
+
+                            <path d="@pathData" fill="@sliceColor" stroke="white" stroke-width="2" />
+                            <>
+                            <text x="@labelX" y="@labelY" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="black">
+                                    @item.Key (@item.Value)
+                            </text></>
+                            startAngle = endAngle;
+                        }
+                    }
+                    else
+                    {
+                        <>
+                        <text x="@(ChartWidth / 2)" y="@(ChartHeight / 2)" text-anchor="middle" dominant-baseline="middle" font-size="16" fill="black">
+                            No overall store data available.
+                        </text></>
+                    }
+                </svg>
+            </div>
+        </div>
+    </div>
+    <hr /><hr />
+
+</div>
+
+@code {
+    private Dictionary<string, int> AvailableData = new Dictionary<string, int>();
+    private Dictionary<string, int> RentedData = new Dictionary<string, int>();
+    private Dictionary<string, int> TotalData = new Dictionary<string, int>();
+    private List<string> AllFloors = new List<string>();
+    private Dictionary<string, string> FloorColors = new Dictionary<string, string>();
+    private int TotalStores;
+    private Random Rnd = new Random();
+
+    // Pie chart dimensions
+    private int ChartWidth = 600;
+    private int ChartHeight = 600;
+    private int Radius = 190;
+    private int LabelRadius = 225;
+
+    // Bar chart dimensions
+    private int BarChartHeight = 300;
+    private int BarWidth = 40;
+    private int BarSpacing = 20;
+    private int ChartPadding = 30;
+    private string TextColor = "#09122C";
+    private int MaxCountAvailable;
+    private int MaxCountRented;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var stores = await StoreService.Read();
+        if (stores != null && stores.Any())
+        {
+            var uniqueFloorNumbers = stores.Select(s => s.FloorNumber).Distinct().OrderBy(n => n).ToList();
+            var firstFloor = uniqueFloorNumbers.First();
+            var lastFloor = uniqueFloorNumbers.Last();
+
+            // Define a function to map floor numbers to labels
+            string GetFloorLabel(int floorNumber)
+            {
+                if (floorNumber == firstFloor) return "Entrance";
+                if (floorNumber == lastFloor) return "Roof";
+                return $"Floor {floorNumber}";
+            }
+
+            // Create AllFloors with new labels
+            AllFloors = uniqueFloorNumbers.Select(GetFloorLabel).ToList();
+
+            // Group available stores with new labels
+            AvailableData = stores
+                .Where(s => s.status == Store.Status.Available)
+                .GroupBy(s => GetFloorLabel(s.FloorNumber))
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            // Group rented stores with new labels
+            RentedData = stores
+                .Where(s => s.status == Store.Status.Rented)
+                .GroupBy(s => GetFloorLabel(s.FloorNumber))
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var totalAvailable = AvailableData.Values.Sum();
+            var totalRented = RentedData.Values.Sum();
+            TotalData = new Dictionary<string, int>
+        {
+            { "Available", totalAvailable },
+            { "Rented", totalRented }
+        };
+            TotalStores = totalAvailable + totalRented;
+
+            MaxCountAvailable = AvailableData.Values.Any() ? AvailableData.Values.Max() : 0;
+            MaxCountRented = RentedData.Values.Any() ? RentedData.Values.Max() : 0;
+
+            // Generate colors for each floor label
+            foreach (var floor in AllFloors)
+            {
+                FloorColors[floor] = GetColor();
+            }
+        }
+        else
+        {
+            AllFloors = new List<string>();
+            AvailableData = new Dictionary<string, int>();
+            RentedData = new Dictionary<string, int>();
+            TotalData = new Dictionary<string, int> { { "Available", 0 }, { "Rented", 0 } };
+            TotalStores = 0;
+            MaxCountAvailable = 0;
+            MaxCountRented = 0;
+        }
+    }
+
+    private string PieSlice(double x, double y, double radius, double startAngle, double endAngle)
+    {
+        if (Math.Abs(endAngle - startAngle) >= 360)
+        {
+            double midAngle = startAngle + 180;
+            double midX = x + radius * Math.Cos(midAngle * Math.PI / 180);
+            double midY = y + radius * Math.Sin(midAngle * Math.PI / 180);
+            double startX = x + radius * Math.Cos(startAngle * Math.PI / 180);
+            double startY = y + radius * Math.Sin(startAngle * Math.PI / 180);
+            return $"M {x},{y} L {startX},{startY} A {radius},{radius} 0 1,1 {midX},{midY} A {radius},{radius} 0 1,1 {startX},{startY} Z";
+        }
+        else
+        {
+            double startX = x + radius * Math.Cos(startAngle * Math.PI / 180);
+            double startY = y + radius * Math.Sin(startAngle * Math.PI / 180);
+            double endX = x + radius * Math.Cos(endAngle * Math.PI / 180);
+            double endY = y + radius * Math.Sin(endAngle * Math.PI / 180);
+            return $"M {x},{y} L {startX},{startY} A {radius},{radius} 0 {(endAngle - startAngle > 180 ? 1 : 0)},1 {endX},{endY} Z";
+        }
+    }
+
+    private string GetColor()
+    {
+        return $"rgba({Rnd.Next(100, 256)}, {Rnd.Next(100, 256)}, {Rnd.Next(100, 256)}, 0.7)";
+    }
+    private int GetTotalStoresForFloor(string floorKey)
+    {
+        switch (floorKey)
+        {
+            case "Entrance": return 61;
+            case "Floor 1": return 71;
+            case "Floor 2": return 71;
+            case "Floor 3": return 71;
+            case "Floor 4": return 71;
+            case "Roof": return 1;
+            default: return 0;
+        }
+    }
+}

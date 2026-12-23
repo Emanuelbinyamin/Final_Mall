@@ -1,0 +1,252 @@
+﻿@page "/managerHome"
+
+@rendermode InteractiveServer
+@using Clients.Model
+@using Clients.Blazor.Services
+@using System.ComponentModel.DataAnnotations;
+@inject NavigationManager Navigation
+@inject UserStateService UserStateService
+@inject SessionStorageService SessionStorageService
+
+@inject StoreService StoreService
+@inject OrderService OrderService
+@inject MallService MallService
+@inject ManagerService ManagerService
+
+@using Components.Layout
+@layout ManagerLayout
+<link href="otherpages/mallMap.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+<link href="otherpages/graths/redirect.css?v=@DateTime.Now.Ticks" rel="stylesheet" />
+
+<title>Manager - Home</title>
+
+@********************* -> Start of the code's body <- ******************** *@
+
+
+@if (isLoading)
+{
+    <div class="royal-loading">
+        <div class="message">
+            Please wait while we prepare your experience...
+        </div>
+    </div>
+}
+else if (curManager != null)
+{
+    @if (Mall != null)
+    {
+        <!-- Hero Section -->
+        <section class="hero" id="hero">
+            <h1 class="hero-title">Your Mall : "@Mall.MallName"</h1>
+            <h5 class="hero-subtitle">Awarded fancy Mall in @Mall.MallLocation, Israel</h5>
+            <a href="/updateStores" class="hero-button">
+                <i class="fas fa-long-arrow-alt-right"></i> Make An Update
+            </a>
+        </section>
+        <!-- End Hero Section -->
+        <div class="report-container">
+            <!-- Links Section First -->
+            <div class="report-links">
+                <h4>Explore All Reports</h4>
+                <ul class="list-unstyled">
+                    <li><a href="/report/stores" class="btn btn-outline-primary btn-sm report-btn" target="_blank"><i class="fas fa-store"></i> Stores</a></li>
+                    <li><a href="/report/reports" class="btn btn-outline-primary btn-sm report-btn" target="_blank"><i class="fas fa-chart-bar"></i> Reports</a></li>
+                    <li><a href="/report/ReportCatStat" class="btn btn-outline-primary btn-sm report-btn" target="_blank"><i class="fas fa-chart-bar"></i>Reports Status</a></li>
+                    <li><a href="/report/clients" class="btn btn-outline-primary btn-sm report-btn" target="_blank"><i class="fas fa-users"></i> Clients</a></li>
+                    <li><a href="/report/detailed" class="btn btn-outline-primary btn-sm report-btn" target="_blank"><i class="fas fa-clipboard-list"></i> Detailed</a></li>
+                    <li><a href="/report/AllCharts" class="btn btn-outline-primary btn-sm report-btn" target="_blank"><i class="fas fa-chart-pie"></i>  Available / Rent Charts</a></li>
+                    <li><a href="/report/o_per_m" class="btn btn-outline-primary btn-sm report-btn" target="_blank"><i class="fas fa-calendar-check"></i> Orders per Month</a></li>
+                </ul>
+            </div>
+
+            <!-- Year Selection After Links -->
+            <h3><i class="fas fa-calendar-alt"></i> Select a Year</h3>
+
+            @if (years == null)
+            {
+                <p class="loading-message">Loading available years...</p>
+            }
+            else
+            {
+                <EditForm Model="this" class="year-select-form">
+                    <label for="yearSelect">Choose a year to view the orders chart: </label>
+                    <InputSelect id="yearSelect" class="form-select" @bind-Value="selectedYear">
+                        <option value="">-- Please select a year --</option>
+                        @foreach (var year in years)
+                        {
+                            <option value="@year">@year</option>
+                        }
+                    </InputSelect>
+                    @if (selectedYear.HasValue)
+                    {
+                        <a target="_blank" class="btn btn-primary mt-2 go-button" href="@($"/report/Column/{selectedYear.Value}")">
+                            Go to Chart
+                        </a>
+                    }
+                </EditForm>
+
+                @if (!selectedYear.HasValue)
+                {
+                    <p class="mt-3 info-message">Please select a year above to see the orders chart!</p>
+                }
+            }
+        </div>
+
+    }
+    else
+    {
+        <div class="royal-loading">
+            <div class="message">
+                Please wait while we prepare your experience...
+            </div>
+        </div>
+    }
+    <footer id="site-footer">
+        <div class="footer-container">
+            <div class="footer-logo">
+                <h2 class="brand-title">
+                    <a href="/managerHome/#hero" @onclick='() => SetActiveSection("")'>
+                        <img class="logo-icon" src="images/logos/logo7.png" />
+                        RentBox
+                        <img class="logo-icon" src="images/logos/logo7.png" />
+                    </a>
+                </h2>
+            </div>
+            <nav class="footer-nav">
+
+                <a href="/clients" class=" @(activeSection == "clients" ? "active" : "")" @onclick='() => SetActiveSection("clients")'>Clients</a>
+
+                <a href="/reports" class=" @(activeSection == "reports" ? "active" : "")" @onclick='() => SetActiveSection("reports")'>Complaints</a>
+
+                <a href="/updateStores" class=" @(activeSection == "update" ? "active" : "")" @onclick='() => SetActiveSection("update")'>Update</a>
+
+                <a href="#" @onclick="Logout">Logout</a>
+
+            </nav>
+            <div class="footer-social">
+                <a href="https://github.com/Emanuelbinyamin" target="_blank"><i class="fab fa-github"></i></a>
+                <a href="https://www.linkedin.com/in/be-sharper/" target="_blank"><i class="fab fa-linkedin"></i></a>
+                <a href="https://www.chess.com/member/digamergames" target="_blank"><i class="fas fa-chess"></i></a>
+                <a href="https://www.youtube.com/channel/UCpf5Zk1wBOC41uKUhfgfrqQ" target="_blank"><i class="fab fa-youtube"></i></a>
+
+            </div>
+
+        </div>
+        <div class="footer-bottom">
+            <p>Copyright © 2025 Mall | Powered by Emanuel Binyamin</p>
+        </div>
+    </footer>
+
+}
+else
+{
+    <div class="backdrop">
+        <div class="confirmation-dialog">
+            <h1 class="confirmation-text">You Doesn't Exists</h1>
+            <div class="button-group">
+                <button class="confirm-button" @onclick='()=> Navigation.NavigateTo("/login")'>Log-In</button>
+            </div>
+        </div>
+    </div>
+}
+
+
+@********************* -> End the code's body <- ******************** *@
+
+@code {
+    private bool isLoading = true;
+    private List<int> years;
+    private int? selectedYear;
+
+    private string activeSection = ""; // Set initial active section
+    private Task SetActiveSection(string section)
+    {
+        activeSection = section;
+        StateHasChanged();
+        return Task.CompletedTask; // Return a Task to ensure proper async handling
+    }
+    private List<Mall> Malls { get; set; } = new();
+    private Mall Mall { get; set; } = new();
+
+    private string welcomeMessage = "";
+    private Manager curManager;
+    private string Email = "";
+    private async Task Logout()
+    {
+        UserStateService.Email = null;
+        UserStateService.Role = null;
+        await SessionStorageService.RemoveItemAsync("userEmail");
+        await SessionStorageService.RemoveItemAsync("userRole");
+        StateHasChanged();
+        Navigation.NavigateTo("/", true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Restore user state from session storage if not already set
+            if (!UserStateService.IsLoggedIn)
+            {
+                var email = await SessionStorageService.GetItemAsync("userEmail");
+                var roleString = await SessionStorageService.GetItemAsync("userRole");
+
+                if (!string.IsNullOrEmpty(email) && !string.IsNullOrEmpty(roleString) && Enum.TryParse<UserRole>(roleString, out var role))
+                {
+                    UserStateService.Email = email;
+                    UserStateService.Role = role;
+                }
+            }
+
+            // Check if the user is a manager and get their name
+            if (UserStateService.IsLoggedIn && UserStateService.Role == UserRole.Manager)
+            {
+                var manager = await ManagerService.GetByEmail(UserStateService.Email);
+                if (manager != null)
+                {
+                    curManager = manager;
+                    Email = curManager.Email;
+                    welcomeMessage = $"Hey {curManager.Name}, From";
+                }
+            }
+            isLoading = false;  // Done checking, update the state
+            StateHasChanged(); // Refresh UI with manager info
+        }
+    }
+
+    private bool showStoreModal = false;
+    private Store selectedStore = new Store();
+    private List<Store> currentFloorStores = new(); // all the stores on the floor that is currently being viewed
+    private int currentStoreIndex = -1;
+    private int currentFloorIndex = 0;
+    protected override async Task OnInitializedAsync()
+    {
+        var orders = await OrderService.Read();
+        if (orders != null && orders.Any())
+        {
+            int minYear = orders.Min(o => o.Date.Year); // Earliest order date
+            int maxYear = orders.Max(o => o.RentalEndDate.Year); // Latest rental end date
+            years = Enumerable.Range(minYear, maxYear - minYear + 1).ToList();
+        }
+        else
+        {
+            // Fallback to current year if no orders exist
+            years = new List<int> { DateTime.Today.Year };
+        }
+        await SetDefaults();
+    }
+
+    protected async Task SetDefaults()
+    {
+        Malls = await MallService.Read();
+        Mall = Malls.LastOrDefault();
+    }
+
+    private bool isShowPageMessage = false;
+    private string pageMessage = "";
+    private void ClearMessage()
+    {
+        isShowPageMessage = false;
+        pageMessage = "";
+    }
+}
